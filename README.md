@@ -45,7 +45,7 @@ Run `npm start` with Python 3 installed, then visit [the game](http://localhost:
 ## Cloudflare
 
 - For Pages, use `public` as the output directory and leave the build command empty. For direct upload, put the contents of `public` at the top of a ZIP file.
-- For Workers Static Assets, use `npx wrangler login` and `npm run deploy`. The configured Worker name is `root-v2-0`.
+- For Workers Static Assets, use `npx wrangler login` and `npm run deploy`. The configured Worker name is `root-v2-0`, served at [root-v2.chrisapps.co.uk](https://root-v2.chrisapps.co.uk/) as a custom domain.
 - Keep account credentials out of the repository. The game itself needs no API keys, analytics, server database or external asset hosting.
 
 ## Scope
