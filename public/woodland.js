@@ -235,8 +235,10 @@ export function discard(g, k) {
   g.discard.push(k)
   if (g.lostSouls && suit(k) !== 'bird') g.lostSouls[suit(k)]++
 }
-export function log(g, msg, f = g.f) {
-  g.log.unshift({ turn: g.round, f, text: msg })
+export function log(g, msg, f = g.f, battle) {
+  const entry = { turn: g.round, f, text: msg }
+  if (battle) entry.battle = battle
+  g.log.unshift(entry)
   g.log.length = Math.min(100, g.log.length)
 }
 export function score(g, f, v) {
@@ -392,16 +394,28 @@ export function removePiece(g, i, t, by) {
       drop(g, g.support, g.support[0])
   }
 }
-export function damage(g, i, f, n, by, inBattle = false) {
+// Collect removals at the point of damage. Excess hits, protections and
+// warriors that return before the end of the fight change the final totals.
+export function damage(g, i, f, n, by, inBattle = false, side) {
+  function removed(piece, amount = 1) {
+    if (side && amount) side.lost[piece] = (side.lost[piece] || 0) + amount
+  }
+  function returned(amount) {
+    if (side) side.returned = (side.returned || 0) + amount
+  }
   const b = g.board[i]
   if (vagabond(f)) {
     const v = traveler(g, f)
+    const before = v.damaged
     v.damaged = Math.min(g.players[f].items.length, v.damaged + n)
+    if (side)
+      side.damaged = (side.damaged || 0) + Math.max(0, v.damaged - before)
     return
   }
   if (b.shield === f && f !== by) return
   const lost = Math.min(n, b.w[f])
   b.w[f] -= lost
+  removed('warrior', lost)
   if (lost && g.alt && g.seats.some((x) => effect(g, x, 'coffin_makers')))
     g.fallen = (g.fallen || 0) + lost
   if (g.scenario === 'BurrowWarfare' && inBattle && f === 6) g.burrow += lost
@@ -419,8 +433,10 @@ export function damage(g, i, f, n, by, inBattle = false) {
   let vp = 0
   for (let j = lost; j < n; j++) {
     const t = b.p.find((t) => owner[t] === f)
-    if (!f && b.wood) b.wood--
-    else if (t) {
+    if (!f && b.wood) {
+      b.wood--
+      removed('wood')
+    } else if (t) {
       if (
         inBattle &&
         (g.scenario === 'Fortified' ||
@@ -430,6 +446,13 @@ export function damage(g, i, f, n, by, inBattle = false) {
         ++j >= n
       )
         break
+      removed(
+        t === 'base'
+          ? 'base_' + g.suits[i]
+          : t === 'plot'
+            ? b.plot.face || 'plot'
+            : t,
+      )
       removePiece(g, i, t, by)
       if (
         (g.scenario === 'Popularity' ||
@@ -448,6 +471,7 @@ export function damage(g, i, f, n, by, inBattle = false) {
     if (k && home) {
       drop(g, h, k)
       home.w[f] += lost
+      returned(lost)
       return
     }
   }
@@ -460,11 +484,13 @@ export function damage(g, i, f, n, by, inBattle = false) {
       k = h.find((c) => matches(g, i, c))
     if (g.bots?.[0]?.traits.includes('Hospitals') && inBattle && g.f !== 0) {
       g.board[0].w[0] += 2
+      returned(Math.min(lost, 2))
       return
     }
     if (k || g.scenario === 'Medic') {
       if (g.scenario !== 'Medic') drop(g, h, k)
       g.board[0].w[0] += lost
+      returned(lost)
       log(g, 'Field Hospitals return ' + lost + ' warriors to the Keep.')
     }
   }
@@ -482,17 +508,32 @@ export function spend(g, f, t) {
   }
   return 0
 }
+export function logBattle(g, i, sides, dice, hits, ambushed = false) {
+  const names = sides.map((side) =>
+    side.hire ? side.hire.replace(/([a-z])([A-Z])/g, '$1 $2') : short[side.f],
+  )
+  const summary =
+    names.join(' vs ') +
+    ' at ' +
+    sites[i] +
+    (dice ? ' · rolled ' + dice.join(' / ') : ambushed ? ' · Ambush' : '') +
+    (hits ? ' · hits ' + hits.join(' / ') : '')
+  log(g, summary, g.f, { i, sides, dice, hits, ambushed })
+}
+
 export function fight(g, i, d) {
   const f = g.f,
     b = g.board[i]
   const units = [b.w[f], b.w[d]]
+  const attacker = { f, lost: {} },
+    defender = { f: d, lost: {} }
   const target = b.p.find((t) => owner[t] === d)
   let ambushed = false
   if (
     f === 3 &&
     (g.scenario === 'Marksman' || g.bots?.[3]?.traits.includes('Marksman'))
   )
-    damage(g, i, d, 1, f)
+    damage(g, i, d, 1, f, false, defender)
   if (g.bots?.[f]) g.used.push('botAttack')
   const ambush = (p) =>
     g.players[p].hand.find((c) => type(c) === 'ambush' && matches(g, i, c))
@@ -503,11 +544,11 @@ export function fight(g, i, d) {
       log(g, 'Ambush foiled.')
     } else {
       ambushed = true
-      damage(g, i, f, 2, d)
-      log(g, 'Ambush deals two hits.')
+      damage(g, i, f, 2, d, false, attacker)
     }
   }
   if (!b.w[f] || g.winner !== null) {
+    logBattle(g, i, [attacker, defender], null, null, ambushed)
     if (ambushed)
       g.battle = { dice: null, f, d, i, a: 0, r: 2, units, target, ambushed }
     return
@@ -531,7 +572,7 @@ export function fight(g, i, d) {
     !b.w[2] &&
     b.p.includes('sympathy')
   )
-    damage(g, i, f, 1, 2)
+    damage(g, i, f, 1, 2, false, attacker)
   const dice = [roll(), roll()].sort((a, b) =>
     scout ||
     (d === 2 && (!g.bots?.[2] || g.bots[2].traits.includes('Veterans')))
@@ -591,22 +632,9 @@ export function fight(g, i, d) {
     score(g, d, 1)
   }
   r += spend(g, d, 'sappers')
-  log(
-    g,
-    short[f] +
-      ' vs ' +
-      short[d] +
-      ' at ' +
-      sites[i] +
-      ' · rolled ' +
-      dice.join(' / ') +
-      ' · hits ' +
-      a +
-      ' / ' +
-      r,
-  )
-  damage(g, i, d, a, f, true)
-  damage(g, i, f, r, d, true)
+  damage(g, i, d, a, f, true, defender)
+  damage(g, i, f, r, d, true, attacker)
+  logBattle(g, i, [attacker, defender], dice, [a, r], ambushed)
   g.battle = { dice, f, d, i, a, r, units, target, ambushed }
 }
 export function military(g, add, kind, required = 'bird') {

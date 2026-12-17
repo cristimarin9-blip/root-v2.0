@@ -658,13 +658,15 @@ function resolve(g, a, n) {
     b = board[i],
     p = players[f]
   g.battle = null
-  log(
-    g,
-    kind +
-      ' · ' +
-      (kind === 'Plot' ? sites[i] : a.label) +
-      (kind === 'Build' && !f ? ' at ' + sites[i] : ''),
-  )
+  // The result entry includes the participants, clearing and pieces lost.
+  if (kind !== 'Battle')
+    log(
+      g,
+      kind +
+        ' · ' +
+        (kind === 'Plot' ? sites[i] : a.label) +
+        (kind === 'Build' && !f ? ' at ' + sites[i] : ''),
+    )
   if (kind === 'Service' || kind === 'Expose') return serviceAction(g, a)
   if (kind === 'End') return finish(g)
   if (kind === 'Rest') {

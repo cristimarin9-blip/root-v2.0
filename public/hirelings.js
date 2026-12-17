@@ -13,6 +13,7 @@ import {
   cardName,
   score,
   log,
+  logBattle,
   damage,
   canPlace,
   matches,
@@ -453,8 +454,15 @@ function strike(g, h, i) {
   const roll = () => Math.floor(random(g) * 4)
   const [a, b] = [roll(), roll()].sort((a, b) => b - a)
   const hits = Math.min(b, g.board[i].w[d], power)
-  damage(g, i, d, Math.min(power, a) + Number(!g.board[i].w[d]), -1)
-  if (!fixed.includes(h.id)) h.units[i] -= hits
+  const dealt = Math.min(power, a) + Number(!g.board[i].w[d])
+  const attacker = { hire: h.id, lost: {} },
+    defender = { f: d, lost: {} }
+  damage(g, i, d, dealt, -1, false, defender)
+  if (!fixed.includes(h.id)) {
+    h.units[i] -= hits
+    if (hits) attacker.lost.warrior = hits
+  }
+  logBattle(g, i, [attacker, defender], [a, b], [dealt, hits])
   if (h.id === 'ForestPatrol' && hits) h.reserve++
 }
 function force(g, d, i, to, n) {
@@ -489,8 +497,10 @@ export function playHire(g, a, move) {
   if (kind === 'Repel') {
     g.used.push(kind)
     const n = Math.min(u[i], board[i].w[f], 1 + Math.floor(random(g) * 3))
-    if (u[i] > 1) damage(g, i, f, 1, -1)
+    const attacker = { f, lost: {} }
+    if (u[i] > 1) damage(g, i, f, 1, -1, false, attacker)
     u[i] -= n
+    logBattle(g, i, [attacker, { hire: id, lost: { warrior: n } }], null, null)
     if (id === 'ForestPatrol' && n) h.reserve++
     syncHires(g)
     return true
