@@ -423,8 +423,9 @@ export function extras(g, add) {
     if (g.used.includes(key)) continue
     const use = (l, data = {}, w = 3) =>
       add('Ability', cardName(c) + ' · ' + l, { key, ...data }, w)
-    if (key === 'fox_informants' && g.discard.some((k) => type(k) === 'ambush'))
-      use('Take an ambush instead of drawing', {}, 0)
+    if (key === 'fox_informants')
+      for (const take of new Set(g.discard.filter((k) => type(k) === 'ambush')))
+        use('Take an ambush instead of drawing', { take }, 0)
     if (
       key === 'eyrie_emigre' ||
       (key === 'league_of_adventurous_mice' && players[f].items.length)
@@ -536,12 +537,7 @@ export function playExtra(g, a, move, finish) {
   } else if (kind === 'Ability') {
     if (key === 'fox_informants') {
       g.informant = true
-      h.push(
-        ...g.discard.splice(
-          g.discard.findIndex((k) => type(k) === 'ambush'),
-          1,
-        ),
-      )
+      h.push(...g.discard.splice(g.discard.indexOf(a.take), 1))
     }
     if (key === 'charm_offensive') {
       draw(g, h)

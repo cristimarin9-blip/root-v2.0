@@ -342,9 +342,11 @@ export function hireActions(g, add, items) {
             has(board[i], h.controller))
         )
           return
-        const card =
-          id === 'SpringUprising' ? hand(g).find((c) => matches(g, i, c)) : null
-        if (id !== 'SpringUprising' || card)
+        const cards =
+          id === 'SpringUprising'
+            ? new Set(hand(g).filter((c) => matches(g, i, c)))
+            : [null]
+        for (const card of cards)
           add('Repel', label(id) + ' · ' + sites[i], { i, id, card }, 0.3)
       })
     }

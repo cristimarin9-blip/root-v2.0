@@ -619,13 +619,6 @@ aside {
   z-index: 2;
   translate: none;
 }
-.peek {
-  display: block;
-  margin: auto;
-}
-.peek img {
-  width: clamp(108px, 11vw, 175px);
-}
 .inspected .card {
   width: auto;
   max-width: 100%;
@@ -1435,10 +1428,6 @@ aside {
 .handcard .ecard small {
   display: none;
 }
-.peek .ecard {
-  width: 9em;
-  font-size: 0.88em;
-}
 .inspected .ecard {
   width: min(15em, 75vw);
   font-size: 1.25em;
@@ -1597,7 +1586,6 @@ aside {
 .supply:hover,
 .fieldbutton:hover,
 .offer:hover,
-.peek:hover,
 .draftcard:hover {
   translate: none;
 }
@@ -2550,4 +2538,70 @@ dialog.combat {
     width: 41px;
     font-size: 12px;
   }
+}
+.nextCard {
+  float: right;
+  font-weight: bold;
+  color: #733e24;
+}
+.cardPicker {
+  width: min(94vw, 760px);
+  padding: clamp(12px, 2vw, 24px);
+}
+.cardPicker .modal-head h2 {
+  font-size: 1.35em;
+}
+.cardPicker .offers {
+  align-items: stretch;
+  gap: 0.65em;
+  margin: 1em 0;
+}
+.payment {
+  position: relative;
+  width: clamp(84px, 28%, 150px);
+}
+.payment > span:last-child {
+  font-size: 0.93em;
+  line-height: 1.2;
+}
+.payment .item {
+  width: 1.6em;
+  height: 1.6em;
+  flex: none;
+}
+.payment[aria-pressed='true'] {
+  outline: 3px solid #43753c;
+  background: #33532a;
+}
+.payment[aria-pressed='true']:after {
+  content: '✓';
+  position: absolute;
+  top: -0.3em;
+  right: -0.35em;
+  background: #33532a;
+  color: #fff;
+  border-radius: 50%;
+  width: 1.5em;
+  line-height: 1.5;
+  box-shadow: 0 1px 3px #0008;
+}
+.payment:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.pickerButtons {
+  display: flex;
+  gap: 0.7em;
+  justify-content: center;
+  position: sticky;
+  bottom: 0;
+  padding: 0.5em;
+  background: var(--paper);
+}
+.pickerButtons button + button {
+  background: #375625;
+  color: white;
+}
+.pickerButtons button:disabled {
+  opacity: 0.55;
 }

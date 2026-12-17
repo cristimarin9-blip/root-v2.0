@@ -1,3 +1,4 @@
+import { groupActions, cardPicker, targetLabel } from './card-choice.js'
 import { battlePanel, runBattle } from './combat.js'
 import { fitMap, mapZoom } from './map-zoom.js'
 import {
@@ -760,7 +761,7 @@ function rules() {
  <p>Reach ${screen === 'board' ? g.goal : 30} victory points first. Each faction scores differently. Removing rival buildings or tokens earns one point each. You can also craft items to score.</p>
  <p>Select a clearing to see its pieces and actions, or choose an action to highlight your options. Tap a card to see how to use it. The scroll shows recent turns.</p>
  <h3>Maps, hirelings and challenges</h3>
- <p>Use Map &amp; extras in the lineup to choose a map, additional landmarks, three hirelings, a card deck and a Vagabond character. In Solo Play, open Challenges for preset games. Tap a warrior or score to inspect its faction board. Select an action to target a clearing instead. Hold a card to enlarge it on a touchscreen, or hover with a mouse. Tap the item spaces for crafting options. Tap the Burrow to check warriors and tunnels. Pinch or scroll to zoom, drag to pan and tap the percentage to fit the map. Switch between 3D miniatures and 2D tokens in Settings. Tap the map name during play to read active rules, see quest cards and check remaining control turns.</p>
+ <p>Use Map &amp; extras in the lineup to choose a map, additional landmarks, three hirelings, a card deck and a Vagabond character. In Solo Play, open Challenges for preset games. Tap a warrior or score to inspect its faction board. Select an action to target a clearing instead. Hold a card to enlarge it on a touchscreen, or hover with a mouse. Choose an action and its target, then pick the card to use. Tap a card in your hand to inspect it. Tap the item spaces for crafting options. Tap the Burrow to check warriors and tunnels. Pinch or scroll to zoom, drag to pan and tap the percentage to fit the map. Switch between 3D miniatures and 2D tokens in Settings. Tap the map name during play to read active rules, see quest cards and check remaining control turns.</p>
  <h3>Move &amp; battle</h3>
  <p>Move any number of your warriors along one path. You must rule either end. Count warriors and buildings to decide who rules. The Eyrie win ties. A garden gives the Cult rule. Corvids and the warlord move freely. The Vagabond moves freely and never rules.</p>
  <p>Roll two dice from 0 to 3. The attacker takes the higher roll unless the Alliance defends. Each side deals up to its warrior count in hits. Remove warriors first. A defenseless target takes an extra hit. Ambushes and battle effects trigger automatically.</p>
@@ -1114,14 +1115,14 @@ const hints = {
   Delve: 'Take a relic from this clearing or a neighboring cache.',
   Recover: 'Return relics at matching waystations for points.',
   Enlist:
-    'Assign a card to a retinue column. A difficult delve or recovery can cost you the card.',
+    'Choose a retinue column, then add a card. A difficult delve or recovery can cost you the card.',
   Build: 'Choose an open slot in a clearing you rule.',
   Recruit: 'Add one warrior at each recruiter, once per turn.',
   Move: 'Choose a starting clearing, then a destination.',
   Battle: 'Choose a clearing and an opposing faction.',
   Overwork: 'Spend a matching card to produce one wood at a sawmill.',
   Craft: 'Craft with the matching suits shown on the card.',
-  Decree: 'Choose a card and its order. Bird cards match any suit.',
+  Decree: 'Choose the order, then add a card. Bird cards match any suit.',
   Extra: 'Spend a bird card for one extra action.',
   Spread: 'Spend matching supporters to place sympathy.',
   Revolt: 'Spend two supporters to remove rivals and establish a base.',
@@ -1138,14 +1139,13 @@ const active = () =>
     (a) =>
       (!filter.kind || a.kind === filter.kind) &&
       (filter.j == null || a.j === filter.j) &&
-      (filter.i == null || a.i === filter.i) &&
-      (!filter.card || a.card === filter.card),
+      (filter.i == null || a.i === filter.i),
   )
 function marker(b, i) {
   const s = g.suits[i],
     [x, y] = maps[g.map].coords[i],
     selected = filter.i === i
-  const targeted = filter.kind || filter.card || filter.i != null
+  const targeted = filter.kind || filter.i != null
   const highlight =
     targeted && active().some((a) => (filter.i != null ? a.j : a.i) === i)
   const buildings = b.p.filter(isBuilding)
@@ -1256,7 +1256,7 @@ function marker(b, i) {
 function controls() {
   if (!human(g))
     return `<div class="thinking">${img(art[g.f])}<p>${g.log[0].text}</p></div>${btn('skip', 'Finish computer turns', 'small')}`
-  const filtered = filter.kind || filter.i != null || filter.card
+  const filtered = filter.kind || filter.i != null
   if (filtered) {
     let info = ''
     if (filter.i != null) {
@@ -1270,8 +1270,6 @@ function controls() {
       !(filter.kind === 'Recruit' && g.f)
     )
       info += '<p>' + hints[filter.kind] + '</p>'
-    if (filter.card)
-      info += `<button class="peek" data-id="inspect">${card(filter.card)}</button>`
     let list = active()
     if (filter.kind === 'Service') {
       const offers = list.filter((a) => a.merch)
@@ -1304,9 +1302,10 @@ function controls() {
         )
     }
     let content
+    const groups = groupActions(list)
     if (
       filter.i == null &&
-      !filter.card &&
+      !groups.some((group) => group.field) &&
       list.length > 0 &&
       list.every((a) => a.i != null)
     ) {
@@ -1315,22 +1314,27 @@ function controls() {
         .join('')
     } else {
       content =
-        list
-          .map((a) =>
-            btn(
+        groups
+          .map((group) => {
+            const a = group.first
+            const suitIcon = a.required
+              ? suitImg(a.required)
+              : group.field && a.i != null
+                ? suitImg(g.suits[a.i])
+                : ''
+            return btn(
               'do-' + options.indexOf(a),
-              (a.card || a.merch
-                ? suitImg(suit(a.card || a.merch))
-                : a.required
-                  ? suitImg(a.required)
-                  : '') +
+              suitIcon +
                 '<b>' +
                 showName(a.kind) +
                 '</b> ' +
-                a.label,
+                targetLabel(group) +
+                (group.field
+                  ? '<span class="nextCard" aria-hidden="true"> ›</span>'
+                  : ''),
               'choice',
-            ),
-          )
+            )
+          })
           .join('') || '<p>No actions available here right now.</p>'
     }
     return `<div class="selecting">${btn('cancel', '‹ All actions', 'small')} ${filter.kind ? '<strong>' + showName(filter.kind) + '</strong>' : ''}${info}${content}</div>`
@@ -1510,7 +1514,67 @@ function showBattle(auto) {
   )
   stopBattle = runBattle(popup, b, sound, auto ? closeModal : null)
 }
+let picker
+function chooseCards(group) {
+  picker = cardPicker(g, group)
+  picker.selected = new Set()
+  const { prompt, count, choices } = picker
+  const label = targetLabel(group)
+  const tiles = choices
+    .map(({ cards, note, action }, i) => {
+      const name = cards.map(cardName).join(' + ')
+      return btn(
+        'payment-' + i,
+        cards.map(card).join('') +
+          '<span>' +
+          (action?.item ? item(action.item) : '') +
+          name +
+          (note ? ' · ' + note : '') +
+          '</span>',
+        'offer payment',
+        count > 1 ? 'aria-pressed="false"' : '',
+      )
+    })
+    .join('')
+  modal(
+    showName(group.first.kind) + (label ? ' · ' + label : ''),
+    `<h3>${prompt}</h3><div class="offers">${tiles}</div>
+    <div class="pickerButtons">${btn('close', 'Cancel', 'small')}${count > 1 ? btn('confirmCards', '', 'small', 'disabled') : ''}</div>`,
+    'cardPicker',
+  )
+  if (count > 1) updatePicker()
+}
+function selectedCards() {
+  return [...picker.selected].flatMap((i) => picker.choices[i].cards)
+}
+function updatePicker() {
+  const { selected, count, choices, legal } = picker
+  const chosen = selectedCards()
+  popup.querySelectorAll('.payment').forEach((tile, i) => {
+    const on = selected.has(i)
+    tile.setAttribute('aria-pressed', String(on))
+    tile.disabled =
+      !on &&
+      (selected.size === count || !legal([...chosen, ...choices[i].cards]))
+  })
+  const confirm = popup.querySelector('[data-id="confirmCards"]')
+  confirm.disabled = chosen.length !== count || !legal(chosen)
+  confirm.textContent = 'Confirm · ' + chosen.length + ' / ' + count
+}
+function spendCards(a) {
+  picker = null
+  popup.close()
+  if (a.max > 1) return moveAmount(a)
+  perform(a)
+}
+function moveAmount(a) {
+  modal(
+    'Move warriors',
+    `<p>${a.label}</p><input type="range" id="quantity" min="1" max="${a.max}" value="${a.max}"><h3 id="amount">${a.max}</h3>${stripe('move-' + options.indexOf(a), 'Move')}`,
+  )
+}
 function closeModal() {
+  picker = null
   stopBattle?.()
   stopBattle = null
   clearZoom()
@@ -1806,7 +1870,7 @@ function click(id) {
       break
     case 'craftnow':
       popup.close()
-      click('do-' + v)
+      perform(options[v])
       break
     case 'log':
       modal(
@@ -1850,21 +1914,44 @@ function click(id) {
       filter = {}
       board()
       break
-    case 'kind':
+    case 'kind': {
+      const groups = groupActions(options.filter((a) => a.kind === val))
+      if (groups.length === 1 && groups[0].field) return chooseCards(groups[0])
       filter = { kind: val }
       board()
       break
-    case 'card':
-      filter = { card: hand(g)[v] }
+    }
+    case 'card': {
+      const face = hand(g)[v]
       sound('ui-button-rulespageturn')
-      board()
+      modal(cardName(face), card(face), 'inspected')
       break
-    case 'inspect':
-      modal(cardName(filter.card), card(filter.card), 'inspected')
+    }
+    case 'payment': {
+      const choice = picker?.choices[v]
+      if (!choice) return
+      if (picker.count === 1)
+        return spendCards(choice.action ?? picker.resolve(choice.cards))
+      if (!picker.selected.delete(v)) picker.selected.add(v)
+      updatePicker()
       break
+    }
+    case 'confirmCards': {
+      const cards = selectedCards()
+      if (cards.length === picker.count && picker.legal(cards))
+        spendCards(picker.resolve(cards))
+      break
+    }
     case 'site': {
       if (!human(g)) return
       const matches = active().filter((a) => a.j === v && filter.i != null)
+      if (filter.kind) {
+        const targets = groupActions(
+          matches.length ? matches : active().filter((a) => a.i === v),
+        )
+        if (targets.length === 1 && targets[0].field)
+          return chooseCards(targets[0])
+      }
       const action = matches.length === 1 ? matches[0] : null
       if (matches.length > 1) {
         filter.j = v
@@ -1881,13 +1968,9 @@ function click(id) {
     case 'do': {
       const a = options[v]
       if (!a) return
-      if (a.max > 1) {
-        modal(
-          'Move warriors',
-          `<p>${a.label}</p><input type="range" id="quantity" min="1" max="${a.max}" value="${a.max}"><h3 id="amount">${a.max}</h3>${stripe('move-' + v, 'Move')}`,
-        )
-        return
-      }
+      const group = groupActions(active()).find((group) => group.first === a)
+      if (group?.field) return chooseCards(group)
+      if (a.max > 1) return moveAmount(a)
       if (
         a.kind === 'End' &&
         g.left > 0 &&

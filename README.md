@@ -4,6 +4,7 @@ Play an unofficial browser adaptation of Root on four woodland maps. Start Solo 
 
 ## Playing on the map
 
+- Choose an action and any target or order first. Only eligible cards appear in the next step. Tap one card to use it, or select the required number and confirm. Cancel leaves the turn unchanged. Tapping a card in your hand opens a preview.
 - Pinch, scroll or tap **+** and **−** to zoom up to 4×. Drag to pan and tap the percentage to fit the map. With the map focused, use **+**, **−**, the arrow keys and **0**.
 - Crafting awards the VP printed on the item card for all factions, including the Eyrie, Hundreds and Clockwork. The Hundreds also keep the crafted item in their hoard. Bonus effects still score separately.
 - Battles show up to three warriors per side in WebGL 2. Replay uses the same dice and hits. Continue skips the animation. Fast computer turns skip computer battle scenes. Reduced motion and browsers without WebGL 2 use a static result.

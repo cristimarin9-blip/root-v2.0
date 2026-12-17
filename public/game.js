@@ -888,7 +888,8 @@ function resolve(g, a, n) {
     }
     if (kind === 'Train') {
       drop(g, h, card)
-      if (g.scenario === 'Statehood')
+      if (a.extra) for (const c of a.extra) drop(g, h, c)
+      else if (g.scenario === 'Statehood')
         for (let n = 0; n < (g.tier ? 2 : 1); n++)
           drop(
             g,
