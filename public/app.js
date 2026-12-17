@@ -969,7 +969,39 @@ const icons = {
   Repair: 'build',
 }
 const showName = (k) => (k === 'Move' && !g.f ? 'March' : k)
-const item = (k) => img('item-' + k, 'item', title(k))
+// Inline the blade so it stays legible even in a phone-sized supply slot.
+function swordIcon(cls) {
+  return `<svg class="swordIcon ${cls}" viewBox="0 0 64 64" role="img" aria-label="Sword">
+    <g stroke="#291910" stroke-width="3.5" stroke-linejoin="round">
+      <path fill="#a56232" d="M5 54 20 37 27 44 10 59Z"/>
+      <path fill="#a6bfd6" d="M16 36 43 9 60 4 55 21 28 48Z"/>
+      <path fill="#fffdf1" stroke="none" d="M19 36 44 11 57 7 24 41Z"/>
+      <path fill="#efb63f" d="M7 33 13 27 19 35 29 45 37 51 31 57 25 49 15 39Z"/>
+      <circle cx="9" cy="55" r="6" fill="#e6a839"/>
+    </g>
+    <path fill="#9e3826" d="M18 41 23 36 28 41 23 46Z"/>
+  </svg>`
+}
+const item = (k) =>
+  k === 'sword' ? swordIcon('item') : img('item-' + k, 'item', title(k))
+
+// Keep the original illustrated card and Battle tile when available.
+// Image errors do not bubble, so listen in capture phase for new board renders.
+document.addEventListener(
+  'error',
+  ({ target }) => {
+    if (!(target instanceof HTMLImageElement)) return
+    const src = target.getAttribute('src')
+    if (src === 'art/mouse-sword.webp') {
+      target.outerHTML = `<span class="ecard card">${suitImg('mouse')}${swordIcon('powericon')}<b>Sword</b><span>+2 VP · Then discard</span><small>${suitImg('fox')}${suitImg('fox')}</small></span>`
+    } else if (src === 'art/battle.webp') {
+      target.outerHTML = swordIcon(
+        target.classList.contains('eventIcon') ? 'eventIcon' : '',
+      )
+    }
+  },
+  true,
+)
 function supply() {
   const crafts = options.filter((a) => a.kind === 'Craft' && a.item)
   const inventory = Object.entries(g.stock)
