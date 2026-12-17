@@ -1,12 +1,12 @@
 import {
+  vagabond,
   sites,
   short,
-  suits,
-  links,
   title,
   cardName,
   suit,
   match,
+  matches,
   free,
   available,
   has,
@@ -22,7 +22,6 @@ import {
   fight,
   military,
   canPlace,
-  river,
   owner,
   isBuilding,
   removePiece,
@@ -43,13 +42,11 @@ const ministers = [
   ['Duchess of Mud', 4, 'Score 2 VP with all three tunnels'],
 ]
 const offices = ['Move', 'Delve', 'Recover']
-const matching = (g, i) => [
-  ...new Set(hand(g).filter((k) => match(k, suits[i]))),
-]
+const matching = (g, i) => [...new Set(hand(g).filter((k) => matches(g, i, k)))]
 const gardens = (g, s) =>
   g.board.reduce(
     (n, b, i) =>
-      n + (suits[i] === s ? b.p.filter((t) => t === 'garden').length : 0),
+      n + (g.suits[i] === s ? b.p.filter((t) => t === 'garden').length : 0),
     0,
   )
 const gardenPoints = (n) => [0, 0, 2, 2, 3, 4][n]
@@ -78,7 +75,7 @@ export function setupExpansion(g) {
       prices: { Card: 2, Riverboats: 1, Mercenaries: 2 },
       posts: [],
     })
-    for (const i of [4, 9, 10, 6]) board[i].w[4] = 1
+    for (const i of g.river.slice(0, 4)) board[i].w[4] = 1
   }
   if (seats.includes(5)) {
     Object.assign(g, {
@@ -99,7 +96,7 @@ export function setupExpansion(g) {
     })
     board[3].p.push('tunnel')
     board[3].w[6] = 2
-    for (const i of links[3]) board[i].w[6] = 2
+    for (const i of g.links[3]) board[i].w[6] = 2
   }
   if (seats.includes(7)) for (const i of [1, 7, 9]) board[i].w[7] = 1
   if (seats.includes(8)) {
@@ -130,19 +127,22 @@ export function craftPieces(g) {
     9: ['station'],
   }
   return g.board.flatMap((b, i) =>
-    g.f === 5 && suits[i] !== g.outcast
+    g.f === 5 && !b.city && g.suits[i] !== g.outcast
       ? []
-      : b.p.filter((t) => kinds[g.f].includes(t)).map(() => suits[i]),
+      : b.p
+          .filter((t) => kinds[g.f].includes(t))
+          .map(() => (b.city ? 'wild' : g.suits[i])),
   )
 }
 function raze(g, i) {
   const b = g.board[i]
   if (b.ruin) {
     g.hoard.push(b.ruin)
-    b.ruin = null
+    b.ruin = b.extraRuin || null
+    b.extraRuin = null
   }
   for (const d of enemyAt(g, i, 8)) {
-    if (d === 3) continue
+    if (vagabond(d)) continue
     for (const t of [...b.p])
       if (owner[t] === d) {
         removePiece(g, i, t, 8)
@@ -186,10 +186,12 @@ export function beginExpansion(g) {
     g.scored = []
   }
   if (f === 6) {
-    g.burrow += Math.min(
-      Math.max(0, available(g, 6)),
-      [1, 2, 4, 6][count(g, 'citadel')],
-    )
+    if (!g.tier || g.scenario !== 'BurrowWarfare')
+      g.burrow += Math.min(
+        Math.max(0, available(g, 6)),
+        [1, 2, 4, 6][count(g, 'citadel')] -
+          Number(g.scenario === 'BurrowWarfare'),
+      )
     g.left = 2
     g.stage = 'Daylight'
     g.swayed = false
@@ -201,7 +203,13 @@ export function beginExpansion(g) {
   }
   if (f === 8) {
     board.forEach((b, i) => {
-      if (b.p.includes('mob')) raze(g, i)
+      if (
+        (!g.tier ||
+          g.scenario !== 'Temperamental' ||
+          ['Rowdy', 'Wrathful'].includes(g.mood)) &&
+        b.p.includes('mob')
+      )
+        raze(g, i)
     })
     board.forEach((b, i) => {
       if (b.p.includes('stronghold')) addWarriors(g, i, 8, 1)
@@ -232,7 +240,7 @@ export function beginExpansion(g) {
 }
 export function oppressed(g) {
   return g.board.filter(
-    (b, i) => ruler(b) === 8 && !enemyAt(g, i, 8).some((d) => d !== 3),
+    (b, i) => ruler(b) === 8 && !enemyAt(g, i, 8).some((d) => !vagabond(d)),
   ).length
 }
 export function endExpansion(g) {
@@ -250,11 +258,41 @@ export function endExpansion(g) {
       ? 0
       : 1 + g.board.filter((b) => b.plot?.face === 'extortion').length
   if (f === 8) {
-    const n = oppressed(g)
+    const n =
+      g.scenario === 'InfiltrationMission'
+        ? g.board.filter(
+            (b) =>
+              b.w[8] &&
+              ruler(b) >= 0 &&
+              ruler(b) !== 8 &&
+              (!g.tier ||
+                b.w[ruler(b)] +
+                  b.p.filter((t) => owner[t] === ruler(b)).length >=
+                  4),
+          ).length
+        : oppressed(g)
     score(g, 8, n >= 6 ? 4 : n >= 4 ? 3 : n >= 3 ? 2 : n >= 1 ? 1 : 0)
     return g.mood === 'Rowdy' ? 2 : 1
   }
-  for (const b of g.board) if (b.w[9] >= 4) b.w[9]--
+  for (const b of g.board) {
+    if (
+      g.scenario === 'DeliveryMission' &&
+      (g.tier ? b.p.includes('base') || b.p.includes('keep') : b.w[3]) &&
+      b.relics
+    )
+      for (const relic of b.relics.splice(0)) {
+        g.recovered[relicTypes.indexOf(relic.kind)]++
+        score(g, 9, relic.value)
+      }
+    if (
+      g.scenario === 'WintersChill'
+        ? g.tier
+          ? b.w[9] && !b.relics?.length
+          : b.w[9] === 1
+        : b.w[9] >= 4
+    )
+      b.w[9]--
+  }
   return 1 + count(g, 'station')
 }
 
@@ -263,7 +301,8 @@ export function services(g, add) {
   const { f, players, board } = g
   if (
     f !== 4 &&
-    f !== 3 &&
+    !vagabond(f) &&
+    g.scenario !== 'AngryOtters' &&
     g.seats.includes(4) &&
     g.purchased < 1 + board.filter((b) => b.p.includes('post') && b.w[f]).length
   ) {
@@ -348,7 +387,7 @@ function riverfolk(g, add, end) {
     military(g, add, 'Battle')
     if (hand(g).length < 5)
       add('Draw', 'Draw a card · commit 1 fund', {}, hand(g).length < 3 ? 4 : 1)
-    for (const i of river)
+    for (const i of g.river)
       if (eligible(g, i) && available(g, 4) > 0)
         add(
           'Recruit',
@@ -362,7 +401,7 @@ function riverfolk(g, add, end) {
           ruler(b) < 0 ||
           !eligible(g, i) ||
           b.p.includes('post') ||
-          g.posts.filter((s) => s === suits[i]).length >= 3
+          g.posts.filter((s) => s === g.suits[i]).length >= 3
         )
           return
         add(
@@ -389,9 +428,9 @@ function lizards(g, add, end) {
           outcast,
         )
       board.forEach((b, i) => {
-        if (suits[i] !== outcast || !eligible(g, i)) return
+        if ((!b.city && g.suits[i] !== outcast) || !eligible(g, i)) return
         for (const d of enemyAt(g, i, 5)) {
-          if (d !== 3 && b.w[d] && available(g, 5) > 0)
+          if (!vagabond(d) && b.w[d] && available(g, 5) > 0)
             add('Convert', sites[i] + ' · ' + short[d], { i, d, cost }, 5)
           if (acolytes > cost && gardens(g, outcast) < 5)
             for (const t of new Set(b.p))
@@ -424,7 +463,7 @@ function lizards(g, add, end) {
         13,
       )
     board.forEach((b, i) => {
-      if (suits[i] !== s || !eligible(g, i)) return
+      if ((!b.city && g.suits[i] !== s) || !eligible(g, i)) return
       if (available(g, 5) > 0)
         add(
           'Recruit',
@@ -449,7 +488,7 @@ function reveal(g, card) {
 function duchy(g, add, end) {
   const { board, ministers: sworn } = g
   if (g.stage === 'Evening') {
-    const places = board.flatMap((b, i) => (has(b, 6) ? [suits[i]] : []))
+    const places = board.flatMap((b, i) => (has(b, 6) ? [g.suits[i]] : []))
     const cards = hand(g)
       .slice()
       .sort((a, b) => Number(suit(a) === 'bird') - Number(suit(b) === 'bird'))
@@ -462,6 +501,8 @@ function duchy(g, add, end) {
     if (!g.swayed)
       for (const [name, rank, ability] of ministers) {
         if (
+          (g.scenario === 'NoLords' &&
+            (rank === 4 || (g.tier && rank === 2))) ||
           cards.length < rank ||
           sworn.some((m) => m.name === name) ||
           sworn.filter((m) => m.rank === rank).length + g.lostCrowns[rank] >= 3
@@ -506,7 +547,11 @@ function duchy(g, add, end) {
         { i },
         b.w[6] < 2 ? 7 : 3,
       )
-    if (g.left && !b.p.includes('tunnel') && count(g, 'tunnel') < 3)
+    if (
+      g.left &&
+      !b.p.includes('tunnel') &&
+      (g.scenario === 'DigIt' || count(g, 'tunnel') < 3)
+    )
       for (const card of matching(g, i))
         add(
           'Dig',
@@ -517,7 +562,10 @@ function duchy(g, add, end) {
     if ((g.left || office) && free(b, i) > 0 && ruler(b) === 6)
       for (const card of matching(g, i))
         for (const t of ['market', 'citadel'])
-          if (count(g, t) < 3)
+          if (
+            !(g.tier && g.scenario === 'BurrowWarfare' && t === 'citadel') &&
+            count(g, t) < 3
+          )
             add(
               'Build',
               title(t) + ' · ' + cardName(card),
@@ -564,8 +612,9 @@ function corvids(g, add, end) {
               title(s) + ' clearings · ' + cardName(card),
               { s, card },
               8 +
-                board.filter((b, i) => suits[i] === s && b.plot && !b.plot.face)
-                  .length,
+                board.filter(
+                  (b, i) => g.suits[i] === s && b.plot && !b.plot.face,
+                ).length,
             )
     return add('Next', 'Begin Daylight', {}, 1)
   }
@@ -576,6 +625,12 @@ function corvids(g, add, end) {
     board.forEach((b, i) => {
       if (!b.plot && b.w[7] >= cost && eligible(g, i))
         for (const plot of plots) {
+          if (
+            g.tier &&
+            g.scenario === 'OffensiveAgents' &&
+            plot === 'extortion'
+          )
+            continue
           if (board.filter((c) => c.plot?.kind === plot).length >= 2) continue
           const weight =
             plot === 'bomb' ? (enemyAt(g, i, 7).length >= 2 ? 11 : 5) : 9
@@ -619,7 +674,7 @@ function hundreds(g, add, end) {
       'Lavish',
       'Bitter',
     ]) {
-      if (mood === g.mood) continue
+      if (mood === g.mood || (g.forcedMood && mood !== g.forcedMood)) continue
       const desc = {
         Wrathful: 'Deal an extra hit',
         Stubborn: 'Ignore one hit',
@@ -640,7 +695,10 @@ function hundreds(g, add, end) {
     }
     return
   }
-  if (!g.used.includes('incite') && count(g, 'mob') < 5)
+  if (
+    !g.used.includes('incite') &&
+    count(g, 'mob') < (g.tier && g.scenario === 'MobJustice' ? 4 : 5)
+  )
     board.forEach((b, i) => {
       if (b.w[8] && !b.p.includes('mob') && eligible(g, i)) {
         const cards = g.mood === 'Jubilant' ? [null] : matching(g, i)
@@ -661,7 +719,11 @@ function hundreds(g, add, end) {
         ruler(b) === 8 &&
         free(b, i) > 0 &&
         eligible(g, i) &&
-        count(g, 'stronghold') < 6 &&
+        (!g.tier ||
+          g.scenario !== 'Temperamental' ||
+          ['Grandiose', 'Lavish', 'Stubborn'].includes(g.mood)) &&
+        count(g, 'stronghold') <
+          (g.tier && g.scenario === 'MobJustice' ? 3 : 6) &&
         !b.p.includes('stronghold')
       )
         for (const card of matching(g, i))
@@ -707,6 +769,9 @@ function keepers(g, add, end) {
       }
       if (
         b.p.includes('station') &&
+        (!g.tier ||
+          g.scenario !== 'DeliveryMission' ||
+          b.relics?.some((r) => r.kind === b.station)) &&
         !g.recruitedAt.includes(i) &&
         available(g, 9) > 0
       )
@@ -762,13 +827,13 @@ function keepers(g, add, end) {
       required,
     )
     board.forEach((b, i) => {
-      if (!b.w[9] || !match(card, suits[i])) return
+      if (!b.w[9] || !matches(g, i, card)) return
       if (
         order === 'Delve' &&
         ruler(b) === 9 &&
         !g.used.includes('delve' + i)
       ) {
-        for (const m of [i, ...links[i]])
+        for (const m of [i, ...g.links[i]])
           if (board[m].cache) {
             const kind = board[m].cache.kind
             add(
@@ -779,7 +844,7 @@ function keepers(g, add, end) {
             )
           }
       }
-      if (order === 'Recover')
+      if (g.scenario !== 'DeliveryMission' && order === 'Recover')
         for (const [m, r] of (b.relics || []).entries())
           if (r.kind === b.station) {
             const k = relicTypes.indexOf(r.kind)
@@ -814,9 +879,15 @@ function nextPhase(g) {
 function flip(g, i) {
   const b = g.board[i]
   b.plot.face = b.plot.kind
-  score(g, 7, g.board.filter((c) => c.plot?.face).length)
+  score(
+    g,
+    7,
+    g.scenario === 'CorvidCrafting'
+      ? g.players[7].items.length
+      : g.board.filter((c) => c.plot?.face).length,
+  )
   if (b.plot.kind === 'bomb') {
-    for (const d of enemyAt(g, i, 7)) damage(g, i, d, d === 3 ? 3 : 80, 7)
+    for (const d of enemyAt(g, i, 7)) damage(g, i, d, vagabond(d) ? 3 : 80, 7)
     removeToken(b, 'plot')
     delete b.plot
   } else if (b.plot.kind === 'extortion') {
@@ -842,7 +913,7 @@ export function playExpansion(g, a, move) {
       return
     }
     if (kind === 'Trade') {
-      g.posts.push(suits[i])
+      g.posts.push(g.suits[i])
       b.p.push('post')
       addWarriors(g, i, 4, 1)
       g.funds -= 2
@@ -918,7 +989,7 @@ export function playExpansion(g, a, move) {
       drop(g, h, card)
       g.recruited = true
       board.forEach((b, m) => {
-        if (suits[m] === a.s) addWarriors(g, m, 7, 1)
+        if (b.city || g.suits[m] === a.s) addWarriors(g, m, 7, 1)
       })
       return
     }
@@ -1004,7 +1075,8 @@ export function playExpansion(g, a, move) {
       if (
         relic &&
         relic.value >
-          board.filter((c, m) => suits[i] === suits[m] && ruler(c) === 9).length
+          board.filter((c, m) => g.suits[i] === g.suits[m] && ruler(c) === 9)
+            .length
       ) {
         const order = g.retinue[a.index]
         if (!order.card.endsWith('-retainer')) {

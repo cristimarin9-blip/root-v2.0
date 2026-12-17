@@ -1,5 +1,6 @@
-import { oppressed } from './expansions.js'
+import { bots } from './clockwork.js'
 import {
+  draftPool,
   start,
   actions,
   play,
@@ -8,8 +9,6 @@ import {
   short,
   art,
   sites,
-  suits,
-  coords,
   suit,
   cardName,
   title,
@@ -21,6 +20,19 @@ import {
   leaders,
   commitments,
 } from './game.js'
+import { vagabond, traveler } from './woodland.js'
+import { maps, landmarks, label, restoreMap } from './maps.js'
+import { pairs, hireText, eligiblePairs } from './hirelings.js'
+import {
+  challenges,
+  preset,
+  levels,
+  modifier,
+  legendary,
+} from './challenges.js'
+import { characters, powers } from './extras.js'
+import { oppressed } from './expansions.js'
+
 const app = document.querySelector('#app'),
   popup = document.querySelector('#popup')
 const img = (id, cls = '', alt = '') =>
@@ -32,7 +44,23 @@ const icon = (id, asset, label) =>
 const stripe = (id, label, bg = 'solo') => btn(id, label, 'stripe ' + bg)
 const head = (f) => img('head' + f, 'head', short[f])
 const suitImg = (s) => img('suit-' + s, 'suit', s)
-const card = (k) => img(k, 'card', cardName(k))
+const card = (k) => {
+  const id = k.split('-')[1],
+    info = powers[id]
+  if (!info) return img(k, 'card', cardName(k))
+  return (
+    '<span class="ecard card">' +
+    suitImg(suit(k)) +
+    img('crd_CraftedCard_' + id, 'powericon') +
+    '<b>' +
+    cardName(k) +
+    '</b><span>' +
+    info[1] +
+    '</span><small>' +
+    info[0].split(' ').map(suitImg).join('') +
+    '</small></span>'
+  )
+}
 const read = (key, def) => {
   try {
     return JSON.parse(localStorage.getItem(key)) ?? def
@@ -49,7 +77,7 @@ const write = (key, value) => {
   }
 }
 const key = 'root.match.2'
-let g = read(key, null),
+let g = restoreMap(read(key, null)),
   prefs = read('root.settings', { music: 30, sound: 60, fast: false })
 let screen,
   solo,
@@ -118,10 +146,466 @@ const tips = [
   'Hide plots, trick rivals and flip plots to score. Defend your hidden plans.',
   'Lead the warlord, incite mobs and hoard items. Score for clearings free of rivals.',
   'Deploy waystations, delve for relics and recover them with your retinue.',
+  'Share the quest deck with the other Vagabond and search each ruin for two items.',
 ]
+const mapTitle = (k) => maps[k].label
+const extraIcon = (k) => 'icon_Landmark_' + k
+const hireArt = (id) => 'ill_Hirelings_' + id
+const challengeIcon = (id) =>
+  id === 'Branches' ? 'leaf' : 'ui_Challenge_' + id
+const picked = (id, html, on, cls = 'tile') =>
+  btn(id, html, cls + (on ? ' chosen' : ''), 'aria-pressed="' + !!on + '"')
+const chooseSetting = (name, caption, options) =>
+  '<label>' +
+  caption +
+  ' <select id="' +
+  name +
+  '">' +
+  options
+    .map(
+      (v) =>
+        '<option ' +
+        (v === config[name] ? 'selected' : '') +
+        '>' +
+        v +
+        '</option>',
+    )
+    .join('') +
+  '</select></label>'
+const optionsBar = () =>
+  `<div class="worldbar">${btn('world-map', img(maps[config.map].art) + mapTitle(config.map) + ' · Map &amp; extras', 'small')}${solo ? btn('world-challenges', img('star') + 'Challenges', 'small') : ''}</div>`
+let draft
+function draftChoices() {
+  return draft.pool.filter(
+    (f) =>
+      f !== draft.locked || draft.seats.some((x) => draft.militant.includes(x)),
+  )
+}
+function nextDraft() {
+  while (
+    draft.index >= 0 &&
+    !config.humans.includes(config.seats[draft.index])
+  ) {
+    const f = draftChoices()[0]
+    draft.seats[draft.index] = f
+    draft.pool.splice(draft.pool.indexOf(f), 1)
+    draft.hands[draft.index--].splice(3)
+  }
+  if (draft.index < 0) {
+    const humans = draft.seats.filter((_, i) =>
+      config.humans.includes(config.seats[i]),
+    )
+    const draftHands = Object.fromEntries(
+      draft.seats.map((f, i) => [f, draft.hands[i]]),
+    )
+    config = {
+      ...config,
+      seats: draft.seats,
+      draftHands,
+      humans,
+      draft: false,
+      bots: {},
+      hires: config.hires.length ? [-1] : [],
+    }
+    draft = null
+    click('new')
+    return
+  }
+  draft.kept = []
+  draft.chosen = null
+  if (!solo)
+    modal(
+      'Pass to seat ' + (draft.index + 1),
+      stripe('revealDraft', 'Show my cards'),
+    )
+  else drawDraft()
+}
+function drawDraft() {
+  const { index, chosen, hands, kept } = draft
+  modal(
+    'Faction draft · Seat ' + (index + 1),
+    '<p>Choose one faction and keep three cards. Militant factions unlock the last insurgent.</p><div class="draftpool">' +
+      draftChoices()
+        .map((f) =>
+          picked('draftPick-' + f, head(f) + short[f], chosen === f, 'small'),
+        )
+        .join('') +
+      '</div><div class="draftcards">' +
+      hands[index]
+        .map((k, i) =>
+          picked('keep-' + i, card(k), kept.includes(i), 'draftcard'),
+        )
+        .join('') +
+      '</div>' +
+      (chosen != null && kept.length === 3
+        ? stripe('lock', 'Confirm ' + short[chosen])
+        : '<p>' + kept.length + ' / 3 cards selected</p>'),
+    'world',
+  )
+}
+function botPanel() {
+  const cpu = config.seats.filter((f) => f < 4 && !config.humans.includes(f))
+  return (
+    '<p>Clockwork opponents reveal an order card each turn. They prioritize its suit and craft available order items for one point.</p>' +
+    (!cpu.length
+      ? '<p>Assign a computer to a base faction to enable its bot.</p>'
+      : '') +
+    cpu
+      .map((f) => {
+        const [name, art, traits] = bots[f],
+          bot = config.bots[f]
+        return (
+          '<div class="botrow">' +
+          img(art) +
+          '<div>' +
+          picked('bot-' + f, name, !!bot, 'small') +
+          (bot
+            ? ' <select aria-label="' +
+              name +
+              ' difficulty" id="botlevel-' +
+              f +
+              '">' +
+              ['Easy', 'Medium', 'Challenging', 'Nightmare']
+                .map(
+                  (x) =>
+                    '<option ' +
+                    (x === bot.level ? 'selected' : '') +
+                    '>' +
+                    x +
+                    '</option>',
+                )
+                .join('') +
+              '</select><div>' +
+              traits
+                .map((t, i) =>
+                  picked(
+                    'trait-' + (f * 4 + i),
+                    t,
+                    bot.traits.includes(t),
+                    'small',
+                  ),
+                )
+                .join('') +
+              '</div>'
+            : '') +
+          '</div></div>'
+        )
+      })
+      .join('') +
+    '<p>In a draft the chosen factions use standard computer opponents.</p>'
+  )
+}
+
+let tier = 0,
+  tab = 'map'
+function world(which = tab, keep = false) {
+  const scroll = keep ? popup.scrollTop : 0
+  tab = which
+  const c = config
+  const fixed =
+    c.map === 'lake' ? 'Ferry' : c.map === 'mountain' ? 'Tower' : null
+  const tabs = {
+    map: 'Maps',
+    lands: 'Landmarks',
+    hires: 'Hirelings',
+    cards: 'Deck & heroes',
+    bots: 'Clockwork',
+    ...(solo ? { challenges: 'Challenges' } : {}),
+  }
+  let content = ''
+  if (tab === 'bots') content = botPanel()
+  if (tab === 'map')
+    content = `
+ <div class="mapgrid">${Object.entries(maps)
+   .map(([id, m]) =>
+     picked(
+       'map-' + id,
+       img(m.art) + '<b>' + m.label + '</b>',
+       c.map === id,
+       'maptile',
+     ),
+   )
+   .join('')}</div>
+ <p class="caption">${maps[c.map].description}</p>
+ <div class="settingline">${picked('draft', 'Faction draft', c.draft, 'small')}${chooseSetting('difficulty', 'Computer', ['Easy', 'Normal', 'Hard'])}${c.map === 'autumn' ? picked('shuffle', 'Shuffle clearing suits', c.shuffle, 'small') : 'Balanced shuffled suits'}</div>${c.draft ? '<p>Draft from a random pool in reverse turn order. Each player chooses three of five cards. This replaces the current faction picks.</p>' : ''}`
+  if (tab === 'lands')
+    content = `<p>Choose up to two extra landmarks. ${fixed ? 'The ' + fixed + ' is included on this map.' : ''}</p>
+ <div class="tiles">${Object.entries(landmarks)
+   .map(([id, text]) =>
+     picked(
+       'land-' + id,
+       img(extraIcon(id)) +
+         '<span><b>' +
+         label(id) +
+         (id === fixed ? ' · Included' : '') +
+         '</b>' +
+         text +
+         '</span>',
+       id === fixed || c.landmarks.includes(id),
+     ),
+   )
+   .join('')}</div>`
+  if (tab === 'hires') {
+    const available = eligiblePairs(c.seats)
+    content = `<div class="settingline">${picked('randomhire', c.hires.length ? 'Hirelings on' : 'Enable hirelings', c.hires.length, 'small')}${chooseSetting('side', 'Sides', ['Auto', 'Promoted', 'Demoted'])}</div>
+  <p>Select up to three pairs. Empty spaces fill randomly when enabled. Pairs tied to seated factions are excluded. Auto promotes ${Math.max(0, 5 - c.seats.length)} of three.</p>
+  <div class="tiles">${available
+    .map((x) => {
+      const [up, down, u, d] = pairs[x],
+        i = c.hires.indexOf(x)
+      const n = i < 0 ? '' : i + 1 + ' · '
+      return picked(
+        'pair-' + x,
+        '<span class="couple">' +
+          img(hireArt(up)) +
+          img(hireArt(down)) +
+          '</span><span><b>' +
+          n +
+          label(up) +
+          '</b>' +
+          u +
+          '<b>' +
+          label(down) +
+          '</b>' +
+          d +
+          '</span>',
+        i >= 0,
+      )
+    })
+    .join('')}</div>`
+  }
+  if (tab === 'cards') {
+    content = `<div class="settingline">${picked('deck-base', 'Standard', !c.alt, 'small')}${picked('deck-alt', 'Exiles &amp; Partisans', c.alt, 'small')}${picked('dominance', 'Dominance cards', c.dominance, 'small')}</div>
+  <p>${c.alt ? 'Adds 18 powers, including tunnels, partisans and sabotage.' : 'Standard crafting, items, ambushes and favors.'} ${c.dominance ? 'At 10 VP, play a dominance card to change your victory condition.' : ''}</p>
+  ${
+    c.seats.includes(3)
+      ? '<div class="settingline">' +
+        picked(
+          'second',
+          c.seats.length === 6 && !c.seats.includes(10)
+            ? 'Replace ' +
+                short[c.seats.findLast((d) => d !== 3)] +
+                ' with a second Vagabond'
+            : 'Second Vagabond',
+          c.seats.includes(10),
+          'small',
+        ) +
+        (c.seats.includes(10)
+          ? chooseSetting(
+              'secondChoice',
+              'Character',
+              Object.keys(characters).filter((k) => k !== c.character),
+            )
+          : '') +
+        '</div>'
+      : ''
+  }
+ <h3>Vagabond character</h3><p>${c.seats.includes(3) ? 'Choose a character to use the quest deck.' : 'Add the Vagabond to the lineup to use your choice.'}</p>
+  <div class="tiles">${Object.entries({
+    Classic: ['', 'Original browser rules and simple quests.'],
+    ...characters,
+  })
+    .map(([name, [items, text]]) =>
+      picked(
+        'hero-' + name,
+        img(name === 'Classic' ? 'head3' : 'v' + name) +
+          '<span><b>' +
+          name +
+          '</b>' +
+          text +
+          '<small>' +
+          items +
+          '</small></span>',
+        c.character === name,
+      ),
+    )
+    .join('')}</div>`
+  }
+  if (tab === 'challenges') {
+    const done = read('root.challenges', {})
+    content = `<p>${Object.keys(done).length} / ${Object.keys(challenges).length} won · Choose a solo scenario with a preset lineup.</p><div class="tiles">${Object.entries(
+      challenges,
+    )
+      .map(([id, [name, roster, map, text]]) =>
+        btn(
+          'challenge-' + id,
+          img(challengeIcon(id)) +
+            '<span><b>' +
+            (done[id] ? '✓ ' : '') +
+            name +
+            (done[id] > 1 ? ' · ' + levels[done[id] - 1] : '') +
+            '</b><small>' +
+            short[+roster[0]] +
+            ' · ' +
+            mapTitle(map) +
+            '</small>' +
+            text +
+            '</span>',
+          'tile',
+        ),
+      )
+      .join('')}</div>`
+  }
+  modal(
+    'Game setup',
+    '<div class="worldtabs">' +
+      Object.entries(tabs)
+        .map(([key, text]) => picked('world-' + key, text, key === tab, 'tab'))
+        .join('') +
+      '</div>' +
+      content +
+      '<div class="done">' +
+      stripe('done', 'Back to lineup') +
+      '</div>',
+    'world',
+  )
+  popup.scrollTop = scroll
+}
+function toggleChoice(values, x, limit) {
+  const i = values.indexOf(x)
+  if (i !== -1) values.splice(i, 1)
+  else {
+    if (values.length >= limit) values.shift()
+    values.push(x)
+  }
+}
+function fieldGuide() {
+  const s = challenges[g.scenario]
+  const row = (art, name, text) =>
+    '<div class="tile">' +
+    img(art) +
+    '<span><b>' +
+    name +
+    '</b>' +
+    text +
+    '</span></div>'
+  const cards = g.hirelings
+    .map((h) =>
+      row(
+        hireArt(h.id),
+        label(h.id) +
+          ' · ' +
+          (h.controller == null
+            ? 'Unclaimed'
+            : short[h.controller] +
+              (h.turns < 0 ? '' : ' · ' + h.turns + ' turns')),
+        hireText(h.id) +
+          (h.id === 'SpringUprising' && g.uprising
+            ? ' Current roll · ' + title(g.uprising)
+            : ''),
+      ),
+    )
+    .join('')
+  const lands = Object.entries(g.landmarks)
+    .map(([k, i]) =>
+      row(
+        extraIcon(k),
+        label(k) + ' · ' + sites[i],
+        landmarks[k] +
+          (k === 'LegendaryForge'
+            ? ' Remaining · ' + (g.forge.join(', ') || 'none')
+            : ''),
+      ),
+    )
+    .join('')
+  const hero = characters[g.character]
+  modal(
+    mapTitle(g.map) + ' · Field guide',
+    `
+ ${s ? '<h3>' + s[0] + ' · ' + levels[g.tier || 0] + '</h3><p>' + s[3] + ' ' + modifier(g.scenario, g.tier) + '</p>' : ''}
+ <p>${maps[g.map].description} ${g.alt ? 'Exiles &amp; Partisans' : 'Standard deck'} · ${g.difficulty} computer</p>
+ ${g.dominance ? '<p>Declare dominance at 10 VP. Start your turn ruling three matching clearings or two opposite corners for bird. The Vagabond joins a lowest-scoring rival.</p>' : ''}
+ ${Object.entries(g.bots || {})
+   .map(([f, b]) =>
+     row(
+       bots[f][1],
+       bots[f][0] + ' · ' + b.level,
+       b.traits.join(' · ') || 'No traits',
+     ),
+   )
+   .join('')}
+ ${g.second ? '<p>Second Vagabond · ' + g.second.character + ' · ' + characters[g.second.character][1] + '</p>' : ''}
+ <div class="tiles">${lands}</div>
+ ${cards ? '<h3>Hirelings</h3><p>Claim one at the end of a turn with 4, 8 or 12 points. At zero turns, choose another player to take control. Use Ally for actions or Repel to attack their pieces.</p><div class="tiles">' + cards + '</div>' : ''}
+ ${
+   g.questDeck
+     ? '<h3>' +
+       g.character +
+       '</h3><p>' +
+       hero[1] +
+       ' Spend two actions in a matching clearing to complete a quest for points or two cards.</p>' +
+       g.questDeck
+         .slice(0, 3)
+         .map((k) => img(k, 'card', cardName(k)))
+         .join('')
+     : ''
+ }
+ ${
+   g.alt
+     ? '<h3>Crafted powers</h3><div class="tiles">' +
+       Object.entries(powers)
+         .map(([k, [cost, text]]) =>
+           row('crd_CraftedCard_' + k, title(k) + ' · ' + cost, text),
+         )
+         .join('') +
+       '</div>'
+     : ''
+ }
+ ${stripe('close', 'Continue')}`,
+    'world',
+  )
+}
+const marksAt = (i) =>
+  Object.keys(g.landmarks).filter((k) => g.landmarks[k] === i)
+function extraTokens(b, i) {
+  return (
+    marksAt(i)
+      .map((k) => img(extraIcon(k), 'token landmark', label(k)))
+      .join('') +
+    g.hirelings
+      .map((h) =>
+        h.units[i]
+          ? '<b class="hirepiece">' +
+            img(hireArt(h.id), 'token', label(h.id)) +
+            (h.units[i] > 1 ? h.units[i] : '') +
+            '</b>'
+          : '',
+      )
+      .join('') +
+    (b.egg ? '<i class="egg"></i>' : '') +
+    (b.scorched ? '×' : '') +
+    (g.forests && g.forests[i].some(Boolean) ? img('leaf', 'token') : '')
+  )
+}
+function overlays() {
+  const { coords } = maps[g.map]
+  const pin = ([i, j], art, name) =>
+    `<i class="pathpin" style="left:${(coords[i][0] + coords[j][0]) / 2}%;top:${(coords[i][1] + coords[j][1]) / 2}%">${img(art, '', name)}</i>`
+  return (
+    g.closed.map((p) => pin(p, 'trail', 'Closed pass')).join('') +
+    g.hirelings
+      .flatMap((h) =>
+        h.paths.map((path) => pin(path.split('-'), hireArt(h.id), 'Bandits')),
+      )
+      .join('') +
+    btn(
+      'guide',
+      mapTitle(g.map) + ' · ' + (challenges[g.scenario]?.[0] || 'Field guide'),
+      'fieldbutton',
+    )
+  )
+}
+
 let seatIndex = 0
 function setup() {
   screen = 'setup'
+  if (!config.seats.includes(3) && config.seats.includes(10)) {
+    config.seats[config.seats.indexOf(10)] = 3
+    config.humans = config.humans.map((d) => (d === 10 ? 3 : d))
+  }
+  config.hires = config.hires.filter(
+    (x) => x === -1 || x >= 10 || !config.seats.includes(x),
+  )
   const { seats, humans, leader } = config
   const selected = seats[seatIndex]
   const role = (i) =>
@@ -135,6 +619,7 @@ function setup() {
  <div class="lineup">${seats.map((f, i) => btn('seat-' + i, head(f) + '<span>' + role(i) + '<small>' + short[f] + '</small></span>', 'seat f' + f + (i === seatIndex ? ' picked' : ''), 'aria-pressed="' + (i === seatIndex) + '"')).join('')}</div>
  <div class="picknote">Choose a faction for ${role(seatIndex) === 'CPU' ? 'computer ' + (seatIndex + 1) : role(seatIndex) === 'You' ? 'yourself' : role(seatIndex)}${solo ? '' : btn('toggle', humans.includes(selected) ? 'Switch to CPU' : 'Switch to player', 'small')}</div>
  <div class="gallery">${factions
+   .slice(0, 10)
    .map((name, f) => {
      const index = seats.indexOf(f)
      return btn(
@@ -145,12 +630,12 @@ function setup() {
      )
    })
    .join('')}</div>
- <div class="picktip">${tips[selected]}</div>
+ ${optionsBar()}<div class="picktip">${tips[selected]}</div>
  <div class="setup-controls">
  <label>Seats <select id="seats">${[2, 3, 4, 5, 6].map((n) => `<option ${seats.length === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
  ${seats.includes(1) ? `<label>Eyrie leader <select id="leader">${leaders.map((l, i) => `<option value="${i}" ${leader === i ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
  <label>Victory <select id="goal">${[15, 30].map((n) => `<option value="${n}" ${config.goal === n ? 'selected' : ''}>${n} VP</option>`).join('')}</select></label>
- ${stripe('start', 'Start Game')}</div></section>`
+ ${stripe('start', config.draft ? 'Start Draft' : 'Start Game')}</div></section>`
 }
 function resizeSeats(amount) {
   const { seats, humans } = config
@@ -187,6 +672,8 @@ function rules() {
     `${img('tutorial', 'reader')}<h3>Rule the woodland</h3>
  <p>Reach ${screen === 'board' ? g.goal : 30} victory points first. Each faction scores differently. Removing rival buildings or tokens earns one point each. You can also craft items to score.</p>
  <p>Select a clearing to see its pieces and actions, or choose an action to highlight your options. Tap a card to see how to use it. The scroll shows recent turns.</p>
+ <h3>Maps, hirelings and challenges</h3>
+ <p>Use Map &amp; extras in the lineup to choose a map, additional landmarks, three hirelings, a card deck and a Vagabond character. In Solo Play, open Challenges for preset games. Tap the map name during play to read active rules, see quest cards and check remaining control turns.</p>
  <h3>Move &amp; battle</h3>
  <p>Move any number of your warriors along one path. You must rule either end. Count warriors and buildings to decide who rules. The Eyrie win ties. A garden gives the Cult rule. Corvids and the warlord move freely. The Vagabond moves freely and never rules.</p>
  <p>Roll two dice from 0 to 3. The attacker takes the higher roll unless the Alliance defends. Each side deals up to its warrior count in hits. Remove warriors first. A defenseless target takes an extra hit. Ambushes and battle effects trigger automatically.</p>
@@ -219,6 +706,15 @@ const factionRules = [
 ]
 function extensionInfo(f, full = false) {
   switch (f) {
+    case 10:
+      return (
+        g.second.character +
+        ' · ' +
+        g.second.damaged +
+        ' damaged · ' +
+        g.second.quests.join('/') +
+        ' quests'
+      )
     case 4:
       return (
         g.funds +
@@ -329,7 +825,21 @@ function token(b, t) {
   return t
 }
 function specialPieces(b, i) {
-  const names = []
+  const names = [
+    ...marksAt(i).map(label),
+    ...g.hirelings
+      .filter((h) => h.units[i])
+      .map((h) => label(h.id) + ' × ' + h.units[i]),
+  ]
+  if (b.city) names.push('all suits')
+  if (g.river.includes(i)) names.push(g.map === 'lake' ? 'coastal' : 'river')
+  if (b.extraRuin) names.push('second ruin item')
+  if (b.scorched) names.push('scorched')
+  if (b.egg) names.push('egg')
+  if (g.forests)
+    g.forests[i].forEach((n, f) => {
+      if (n) names.push(short[f] + ' in forest × ' + n)
+    })
   if (g.lord === i) names.push('warlord')
   if (b.cache) names.push(b.cache.kind + ' cache')
   if (b.station) names.push(b.station + ' waystation')
@@ -342,6 +852,22 @@ function specialPieces(b, i) {
   return names
 }
 const newIcons = {
+  Sail: 'icon_Landmark_Ferry',
+  Clear: 'trail',
+  Market: 'icon_Landmark_BlackMarket',
+  Hire: 'star',
+  Ally: 'star',
+  Give: 'aid',
+  Repel: 'battle',
+  Contract: 'star',
+  Reroll: 'warlordToken',
+  Lord: 'swayToken',
+  Forest: 'leaf',
+  Ability: 'book',
+  Journey: 'quest',
+  Special: 'head3',
+  Dominance: 'vp',
+  Coalition: 'aid',
   Service: 'servicesToken',
   Expose: 'Corvid_Flip',
   Trade: 'Riv_TradingPost',
@@ -370,6 +896,8 @@ const newIcons = {
   Enlist: 'log',
 }
 function actionArt(k) {
+  if (k === 'Special' && characters[traveler(g, g.f).character])
+    return 'v' + traveler(g, g.f).character
   if (k === 'Recruit' && g.f >= 4)
     return [
       'Riv_Recruit',
@@ -449,8 +977,22 @@ function details(f) {
 }
 function status() {
   const { f, left, stage } = g
+  if (g.bots?.[f])
+    return (
+      bots[f][0] +
+      (g.order ? ' · ' + suitImg(suit(g.order)) + cardName(g.order) : '')
+    )
   if (!human(g)) return 'Computer is playing…'
-  if (f >= 4) return extensionStatus()
+  if (stage === 'Contracts') return 'Choose a hireling or its next controller.'
+  if (g.players[f].dom) return title(g.players[f].dom) + ' dominance'
+  if (vagabond(f) && traveler(g, f).partner != null)
+    return 'Allied with ' + short[traveler(g, f).partner]
+  if (
+    f === g.seats[0] &&
+    ['ShippingEmpire', 'RuleRoost', 'WinterJourneyNorth'].includes(g.scenario)
+  )
+    return challenges[g.scenario][0] + ' · ' + left + ' actions'
+  if (f >= 4 && f < 10) return extensionStatus()
   if (f === 1) {
     if (stage === 'Birdsong')
       return g.added
@@ -471,7 +1013,7 @@ function status() {
     (left === 1 ? '' : 's') +
     ' left' +
     (f === 0 && g.march ? ' · Free move' : '') +
-    (f === 3 && g.slip ? ' · Free slip' : '')
+    (vagabond(f) && g.slip ? ' · Free slip' : '')
   )
 }
 const resources = () =>
@@ -493,6 +1035,12 @@ const resources = () =>
     g.players[3].items.length + ' items · ' + g.damaged + ' damaged',
   ][g.f] ?? extensionInfo(g.f)
 const hints = {
+  Sail: 'Move by water and draw a card. The Ferry travels with you.',
+  Clear: 'Spend any card to permanently open a pass and score a point.',
+  Market: 'Trade one card for a face-down market card.',
+  Ally: 'Open the field guide on the map for hireling rules.',
+  Repel: 'Attack an enemy hireling once on your turn.',
+  Journey: 'Spend two actions on a quest. Choose points or two cards.',
   Trade:
     'Spend two funds to place one post and one warrior in a ruled clearing.',
   Service:
@@ -537,12 +1085,13 @@ const active = () =>
       (!filter.card || a.card === filter.card),
   )
 function marker(b, i) {
-  const s = suits[i],
+  const s = g.suits[i],
     selected = filter.i === i
   const highlight =
     (filter.kind || filter.card || filter.i != null) &&
     active().some((a) => (filter.i != null ? a.j : a.i) === i)
   const pieces =
+    extraTokens(b, i) +
     b.p
       .map((t) =>
         img((t === 'base' ? 'base_' + s : token(b, t)) + 'Token', 'token', t),
@@ -559,10 +1108,10 @@ function marker(b, i) {
     (b.wood ? img('woodToken', 'token', 'wood') + b.wood : '')
   const warriors = b.w
     .map((n, f) =>
-      n ? `<b class="unit f${f}">${head(f)}${f === 3 ? '' : n}</b>` : '',
+      n ? `<b class="unit f${f}">${head(f)}${vagabond(f) ? '' : n}</b>` : '',
     )
     .join('')
-  return `<button data-id="site-${i}" aria-label="${sites[i]} · ${s}" title="${sites[i]}" style="left:${coords[i][0]}%;top:${coords[i][1]}%" class="site ${highlight ? 'highlight' : ''} ${selected ? 'selected' : ''}"><span>${suitImg(s)}${warriors}</span>${pieces ? '<span>' + pieces + '</span>' : ''}</button>`
+  return `<button data-id="site-${i}" aria-label="${sites[i]} · ${s}" title="${sites[i]}" style="left:${maps[g.map].coords[i][0]}%;top:${maps[g.map].coords[i][1]}%" class="site ${highlight ? 'highlight' : ''} ${selected ? 'selected' : ''}"><span>${b.city ? ['fox', 'mouse', 'rabbit'].map(suitImg).join('') : suitImg(s)}${warriors}</span>${pieces ? '<span>' + pieces + '</span>' : ''}</button>`
 }
 function controls() {
   if (!human(g))
@@ -573,7 +1122,7 @@ function controls() {
     if (filter.i != null) {
       const i = filter.i,
         b = g.board[i]
-      info = `<h3>${suitImg(suits[i])} ${sites[i]}</h3><p>${short[ruler(b)] || 'Nobody'} rule here · ${[...b.p.filter((t) => !['plot', 'station'].includes(t)), ...specialPieces(b, i), b.ruin ? 'ruin' : '', b.wood ? b.wood + ' wood' : ''].filter(Boolean).map(title).join(', ') || 'No buildings'}</p>`
+      info = `<h3>${suitImg(g.suits[i])} ${sites[i]}</h3><p>${short[ruler(b)] || 'Nobody'} rule here · ${[...b.p.filter((t) => !['plot', 'station'].includes(t)), ...specialPieces(b, i), b.ruin ? 'ruin' : '', b.wood ? b.wood + ' wood' : ''].filter(Boolean).map(title).join(', ') || 'No buildings'}</p>`
     }
     if (
       filter.i == null &&
@@ -594,7 +1143,7 @@ function controls() {
       list.every((a) => a.i != null)
     ) {
       content = [...new Set(list.map((a) => a.i))]
-        .map((i) => btn('site-' + i, suitImg(suits[i]) + sites[i], 'choice'))
+        .map((i) => btn('site-' + i, suitImg(g.suits[i]) + sites[i], 'choice'))
         .join('')
     } else {
       content =
@@ -635,7 +1184,23 @@ function board() {
   track()
   const { f, seats, players, stage, winner } = g
   if (winner !== null) {
-    app.innerHTML = `<section class="end"><div class="sheet">${img(art[winner])}<h2>${factions[winner]} win!</h2><p>Round ${g.round} · ${players[winner].vp} victory points</p>
+    const team = g.team?.includes(winner)
+      ? g.team
+      : [
+          winner,
+          ...seats.filter(
+            (d) => vagabond(d) && traveler(g, d).partner === winner,
+          ),
+        ]
+    if (g.scenario && team.includes(seats[0]))
+      write('root.challenges', {
+        ...read('root.challenges', {}),
+        [g.scenario]: Math.max(
+          read('root.challenges', {})[g.scenario] || 0,
+          (g.tier || 0) + 1,
+        ),
+      })
+    app.innerHTML = `<section class="end"><div class="sheet">${img(art[winner])}<h2>${team.map((n) => factions[n]).join(' & ')} win!</h2><p>Round ${g.round} · ${players[winner].vp} victory points</p>
   <h3>${seats.map((p) => head(p) + players[p].vp).join(' &nbsp; ')}</h3>${stripe('home', 'Main Menu')}</div></section>`
     return
   }
@@ -648,7 +1213,7 @@ function board() {
  <header><div class="round">Round ${g.round}<br>${img('vp', 'suit')}${g.goal} VP</div>
  ${seats.map((p) => btn('faction-' + p, head(p) + '<span>' + short[p] + '</span> ' + players[p].vp, 'score f' + p + (p === f ? ' current' : ''), 'aria-label="' + factions[p] + ' ' + players[p].vp + ' points"')).join('')}
  <div class="tools">${icon('log', 'log', 'Game log')}${icon('rules', 'book', 'How to play')}${icon('settings', 'gear', 'Settings')}</div></header>
- <div class="table"><div class="map">${g.board.map(marker).join('')}</div></div>
+ <div class="table"><div class="map ${g.map}">${overlays()}${g.board.map(marker).join('')}</div></div>
  <aside class="f${f}"><div class="turn">${img(stage === 'Birdsong' ? 'dawn' : stage === 'Evening' ? 'dusk' : 'day')}<div><h3>${factions[f]}</h3>${stage} · Round ${g.round}</div></div>
  <div class="status" aria-live="polite"><strong>${status()}</strong><div>${resources()}</div></div>
  <div class="choices">${controls()}</div>
@@ -682,6 +1247,19 @@ function perform(a, n) {
       (a.kind === 'Advance' && a.d != null) ||
       [
         'Battle',
+        'Hire',
+        'Give',
+        'Repel',
+        'Ally',
+        'Ability',
+        'Special',
+        'Journey',
+        'Market',
+        'Sail',
+        'Reroll',
+        'End',
+        'Rest',
+        'Craft',
         'Flip',
         'Expose',
         'Draw',
@@ -720,6 +1298,7 @@ function perform(a, n) {
 }
 function closeModal() {
   popup.close()
+  if (screen === 'setup') setup()
   if (screen === 'board') board()
 }
 function click(id) {
@@ -768,8 +1347,173 @@ function click(id) {
         humans: solo ? [0] : [0, 1, 2, 3],
         goal: 30,
         leader: 0,
+        bots: {},
+        map: 'autumn',
+        hires: [],
+        landmarks: [],
+        side: 'Auto',
+        character: 'Classic',
+        difficulty: 'Normal',
       }
       setup()
+      break
+    case 'bot':
+      if (config.bots[v]) delete config.bots[v]
+      else config.bots[v] = { level: 'Medium', traits: [] }
+      world(tab, true)
+      break
+    case 'trait': {
+      const f = Math.floor(v / 4)
+      toggleChoice(config.bots[f].traits, bots[f][2][v % 4], 4)
+      world(tab, true)
+      break
+    }
+    case 'draft':
+      config.draft = !config.draft
+      world(tab, true)
+      break
+    case 'revealDraft':
+      drawDraft()
+      break
+    case 'draftPick':
+      draft.chosen = v
+      drawDraft()
+      break
+    case 'keep':
+      toggleChoice(draft.kept, v, 3)
+      drawDraft()
+      break
+    case 'lock': {
+      draft.seats[draft.index] = draft.chosen
+      draft.pool.splice(draft.pool.indexOf(draft.chosen), 1)
+      draft.hands[draft.index] = draft.kept.map(
+        (i) => draft.hands[draft.index][i],
+      )
+      draft.index--
+      nextDraft()
+      break
+    }
+    case 'world':
+      world(val)
+      break
+    case 'done':
+      popup.close()
+      setup()
+      break
+    case 'map':
+      config.map = val
+      world(tab, true)
+      break
+    case 'land': {
+      if (!(
+        (config.map === 'lake' && val === 'Ferry') ||
+        (config.map === 'mountain' && val === 'Tower')
+      ))
+        toggleChoice(config.landmarks, val, 2)
+      world(tab, true)
+      break
+    }
+    case 'shuffle':
+      config.shuffle = !config.shuffle
+      world(tab, true)
+      break
+    case 'randomhire':
+      config.hires = config.hires.length ? [] : [-1]
+      world(tab, true)
+      break
+    case 'pair':
+      config.hires = config.hires.filter((x) => x !== -1)
+      toggleChoice(config.hires, v, 3)
+      world(tab, true)
+      break
+    case 'second': {
+      const ix = config.seats.indexOf(10)
+      if (ix >= 0) {
+        config.humans = config.humans.filter((d) => d !== 10)
+        if (config.seats.length === 2) config.seats[ix] = 0
+        else config.seats.splice(ix, 1)
+        seatIndex = 0
+        resizeSeats(config.seats.length)
+      } else {
+        if (config.seats.length === 6) {
+          const i = config.seats.findLastIndex((d) => d !== 3)
+          config.humans = config.humans.map((d) =>
+            d === config.seats[i] ? 10 : d,
+          )
+          config.seats[i] = 10
+        } else {
+          config.seats.push(10)
+          if (!solo) config.humans.push(10)
+        }
+        if (config.character === 'Classic') config.character = 'Thief'
+        config.secondChoice =
+          config.character === 'Ranger' ? 'Tinker' : 'Ranger'
+      }
+      world(tab, true)
+      break
+    }
+    case 'hero':
+      config.character = val
+      if (config.seats.includes(10)) {
+        if (val === 'Classic') config.character = 'Thief'
+        if (config.secondChoice === config.character)
+          config.secondChoice = val === 'Ranger' ? 'Tinker' : 'Ranger'
+      }
+      world(tab, true)
+      break
+    case 'deck':
+      config.alt = val === 'alt'
+      world(tab, true)
+      break
+    case 'dominance':
+      config.dominance = !config.dominance
+      world(tab, true)
+      break
+    case 'tier':
+      tier = v
+      return click('challenge-' + popup.dataset.challenge)
+    case 'challenge': {
+      if (popup.dataset.challenge !== val) tier = 0
+      popup.dataset.challenge = val
+      const [name, roster, map, text] = challenges[val]
+      modal(
+        name,
+        img(challengeIcon(val), 'medal') +
+          '<div class="settingline">' +
+          levels
+            .slice(0, legendary[val] ? 3 : 2)
+            .map((name, k) => picked('tier-' + k, name, k === tier, 'small'))
+            .join('') +
+          '</div><p>' +
+          mapTitle(map) +
+          ' · ' +
+          preset(val, tier)
+            .seats.map((x) => short[x])
+            .join(' / ') +
+          '</p><p>' +
+          text +
+          '</p><p><b>' +
+          modifier(val, tier) +
+          '</b></p>' +
+          stripe('begin-' + val, 'Play as ' + short[+roster[0]]) +
+          btn('world-challenges', 'Back', 'small'),
+      )
+      break
+    }
+    case 'begin': {
+      if (g && g.winner === null)
+        return modal(
+          'Replace saved game?',
+          stripe('scenario-' + val, 'Replace & Play') +
+            btn('world-challenges', 'Cancel', 'small'),
+        )
+      return click('scenario-' + val)
+    }
+    case 'scenario':
+      config = preset(val, tier)
+      return click('new')
+    case 'guide':
+      fieldGuide()
       break
     case 'seat':
       seatIndex = v
@@ -805,6 +1549,10 @@ function click(id) {
         )
       return click('new')
     case 'new':
+      if (config.draft) {
+        draft = draftPool(config)
+        return nextDraft()
+      }
       popup.close()
       g = start(config)
       filter = {}
@@ -891,7 +1639,7 @@ function click(id) {
         a.kind === 'End' &&
         g.left > 0 &&
         (g.f === 0 ||
-          g.f === 3 ||
+          vagabond(g.f) ||
           g.f === 7 ||
           g.f === 8 ||
           (g.f === 2 && g.stage === 'Evening'))
@@ -949,6 +1697,14 @@ document.addEventListener('input', (e) => {
 })
 document.addEventListener('change', (e) => {
   const { id, value } = e.target
+  if (id.startsWith('botlevel-')) {
+    config.bots[id.split('-')[1]].level = value
+    return
+  }
+  if (id === 'difficulty' || id === 'side' || id === 'secondChoice') {
+    config[id] = value
+    return
+  }
   if (id === 'seats') {
     resizeSeats(Number(value))
   } else if (id === 'leader' || id === 'goal') config[id] = Number(value)

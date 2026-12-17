@@ -1,3 +1,5 @@
+export const vagabond = (f) => f === 3 || f === 10
+export const traveler = (g, f) => (f === 10 ? g.second : g)
 export const factions = [
   'Marquise de Cat',
   'Eyrie Dynasties',
@@ -9,6 +11,7 @@ export const factions = [
   'Corvid Conspiracy',
   'Lord of the Hundreds',
   'Keepers in Iron',
+  'Second Vagabond',
 ]
 export const short = [
   'Cats',
@@ -21,6 +24,7 @@ export const short = [
   'Corvids',
   'Hundreds',
   'Keepers',
+  'Vagabond II',
 ]
 export const art = [
   'cat',
@@ -33,6 +37,7 @@ export const art = [
   'hero7',
   'hero8',
   'hero9',
+  'vRanger',
 ]
 export const sites = [
   'Fox Hollow',
@@ -123,6 +128,9 @@ export const title = (k) =>
   k.replaceAll('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())
 export const cardName = (k) => title(type(k))
 export const match = (k, s) => suit(k) === 'bird' || suit(k) === s
+export const matches = (g, i, k) => g.board[i].city || match(k, g.suits[i])
+export const ally = (g, f, id) =>
+  g.hirelings?.some((h) => h.controller === f && h.id === id)
 export const sum = (a) => a.reduce((x, y) => x + y, 0)
 export const count = (g, t) =>
   sum(g.board.map((b) => b.p.filter((p) => p === t).length))
@@ -140,14 +148,29 @@ export const isBuilding = (t) =>
     'station',
   ].includes(t)
 export const canPlace = (b, f) =>
-  (f === 0 || !b.p.includes('keep')) && (f === 7 || b.plot?.face !== 'snare')
+  !b.scorched &&
+  (b.guard == null || b.guard === f) &&
+  (f === 0 || !b.p.includes('keep')) &&
+  (f === 7 || b.plot?.face !== 'snare')
 export const river = [4, 9, 10, 6, 3]
 export function adjacent(g, i) {
-  const dest = new Set(links[i])
-  if ((g.f === 4 || g.boat) && river.includes(i)) {
+  const dest = new Set(g.links[i])
+  const river = g.river
+  if (
+    (g.f === 4 ||
+      g.boat ||
+      effect(g, g.f, 'boat_builders') ||
+      g.scenario === 'Riverway') &&
+    river.includes(i)
+  ) {
     const k = river.indexOf(i)
-    for (const j of [river[k - 1], river[k + 1]]) if (j != null) dest.add(j)
+    for (const j of g.map === 'lake' ? river : [river[k - 1], river[k + 1]])
+      if (j != null && j !== i) dest.add(j)
   }
+  if (effect(g, g.f, 'tunnels') && g.board[i].p.some((t) => owner[t] === g.f))
+    g.board.forEach((b, j) => {
+      if (i !== j && b.p.some((t) => owner[t] === g.f)) dest.add(j)
+    })
   if (g.f === 6 && g.board[i].p.includes('tunnel'))
     g.board.forEach((b, j) => {
       if (i !== j && b.p.includes('tunnel')) dest.add(j)
@@ -155,14 +178,18 @@ export function adjacent(g, i) {
   return [...dest]
 }
 export const free = (b, i) =>
-  spaces[i] - Number(!!b.ruin) - b.p.filter(isBuilding).length
+  (b.slots ?? spaces[i]) +
+  Number(!!b.tree) -
+  Number(!!b.ruin) -
+  b.p.filter(isBuilding).length
 export const has = (b, f) =>
   b.w[f] > 0 || b.p.some((t) => owner[t] === f) || (!f && b.wood > 0)
 export const available = (g, f) =>
-  [25, 20, 10, 1, 15, 25, 20, 15, 20, 15][f] -
+  [25, 20, 10, 1, 15, 25, 20, 15, 20, 15, 1][f] -
   sum(g.board.map((b) => b.w[f] || 0)) -
   (f === 2 ? g.officers : f === 5 ? g.acolytes : f === 6 ? g.burrow : 0) -
-  (g.payments?.[f] || 0)
+  (g.payments?.[f] || 0) -
+  (g.forests ? sum(g.forests.map((w) => w[f])) : 0)
 export const hand = (g) => g.players[g.f].hand
 export const human = (g) => g.players[g.f].human
 export const wood = (g) => sum(g.board.map((b) => b.wood))
@@ -173,9 +200,18 @@ export const commitments = (g) => [
 export function ruler(b) {
   if (b.p.includes('garden')) return 5
   const power = b.w.map((w, i) =>
-    i === 3 ? 0 : w + b.p.filter((t) => isBuilding(t) && owner[t] === i).length,
+    vagabond(i)
+      ? 0
+      : w + b.p.filter((t) => isBuilding(t) && owner[t] === i).length,
   )
+  for (const [f, n] of Object.entries(b.allied || {}))
+    if (!vagabond(+f)) power[f] += n
+  if (b.soup != null)
+    for (const f of b.soup)
+      power[f] += 2 * b.p.filter((t) => !isBuilding(t) && owner[t] === f).length
   const max = Math.max(...power)
+  if (b.neutral >= max) return -1
+  if (max && b.nobles != null && power[b.nobles] === max) return b.nobles
   if (!max) return -1
   if (power[1] === max) return 1
   return power.indexOf(max) === power.lastIndexOf(max) ? power.indexOf(max) : -1
@@ -204,11 +240,100 @@ export function log(g, msg) {
   g.log.length = Math.min(100, g.log.length)
 }
 export function score(g, f, v) {
-  if (!v || g.winner !== null) return
+  if (f < 0 || !v || g.winner !== null) return
   const player = g.players[f]
+  if (player.dom || (vagabond(f) && traveler(g, f).partner != null)) return
+  if (
+    f === g.seats[0] &&
+    (['ShippingEmpire', 'RuleRoost', 'WinterJourneyNorth'].includes(
+      g.scenario,
+    ) ||
+      (g.scenario === 'TheTower' && ruler(g.board[g.landmarks.Tower]) !== f))
+  )
+    return
   player.vp = Math.max(0, player.vp + v)
   log(g, short[f] + ' ' + (v > 0 ? '+' : '') + v + ' VP')
-  if (player.vp >= g.goal) g.winner = f
+  checkWin(g, f)
+}
+export function checkWin(g, f) {
+  const { board, scenario: s, players } = g,
+    p = players[f]
+  if (
+    g.winner != null ||
+    p.dom ||
+    (vagabond(f) && traveler(g, f).partner != null)
+  )
+    return
+  let win = p.vp >= g.goal
+  if (f === g.seats[0])
+    switch (s) {
+      case 'ShippingEmpire':
+        win = g.river.every((i) => board[i].p.includes('post'))
+        break
+      case 'RuleRoost':
+        win = count(g, 'roost') === 7
+        break
+      case 'WinterJourneyNorth':
+        win = [0, 4, 9, 1].every((i) => ruler(board[i]) === f)
+        break
+      case 'Domination':
+      case 'WinWin':
+        return
+      case 'CastleSiege':
+        win &&= !count(g, 'keep')
+        break
+      case 'BaseSupport':
+        win &&= count(g, 'base') === 3
+        break
+      case 'Pacifist':
+        win &&= !g.tier || g.relations.some((n) => n >= 2)
+        break
+      case 'GrandPlan':
+        win &&=
+          board.every((b) => has(b, f)) &&
+          (!g.tier ||
+            new Set(board.filter((b) => b.plot).map((b) => b.plot.kind))
+              .size === 4)
+        break
+      case 'DigIt':
+        win &&=
+          board.slice(0, 4).every((b) => b.p.includes('tunnel')) &&
+          (!g.tier || board[g.landmarks.Tower].p.includes('tunnel'))
+        break
+      case 'GrandGarden': {
+        const sizes = g.suits.map((s) =>
+          sum(
+            board.map((b, i) =>
+              g.suits[i] === s ? b.p.filter((t) => t === 'garden').length : 0,
+            ),
+          ),
+        )
+        win &&= g.tier ? Math.min(...sizes) >= 3 : Math.max(...sizes) >= 5
+        break
+      }
+      case 'LegendaryCrafting':
+        win &&= p.crafts >= (g.tier ? 5 : 4)
+        break
+      case 'IronRitual': {
+        const corners = board.slice(0, 4).filter((_, i) => !g.tier || i !== 2)
+        const ritual = (kinds, remaining) =>
+          !kinds.length ||
+          remaining.some(
+            (b) =>
+              b.relics?.some((r) => (g.tier ? r.value : r.kind) === kinds[0]) &&
+              ritual(
+                kinds.slice(1),
+                remaining.filter((c) => c !== b),
+              ),
+          )
+        win &&= ritual(
+          g.tier ? [1, 2, 3] : ['tablet', 'jewelry', 'figure'],
+          corners,
+        )
+        break
+      }
+    }
+  if (win) g.winner = f
 }
 export function supporter(g, k) {
   if (count(g, 'base') || g.support.length < 5) {
@@ -217,9 +342,9 @@ export function supporter(g, k) {
   } else if (k) discard(g, k)
 }
 export function outrage(g, f, i) {
-  if (f === 2) return
+  if (f === 2 || f < 0) return
   const h = g.players[f].hand,
-    k = h.find((c) => match(c, suits[i]))
+    k = h.find((c) => matches(g, i, c))
   supporter(g, k ? h.splice(h.indexOf(k), 1)[0] : null)
   log(g, 'Outrage at ' + sites[i] + ' adds a supporter.')
 }
@@ -227,12 +352,25 @@ export function removePiece(g, i, t, by) {
   const b = g.board[i],
     f = owner[t]
   if (!b.p.includes(t)) return
+  if (
+    b.tree &&
+    isBuilding(t) &&
+    free(b, i) <= 0 &&
+    b.p.filter(isBuilding).at(-1) === t
+  )
+    score(g, by, 1)
   b.p.splice(b.p.indexOf(t), 1)
+  if (
+    (g.scenario === 'WarTax' || g.bots?.[1]?.traits.includes('War Tax')) &&
+    by === 1
+  )
+    score(g, f, -1)
+  if (g.scenario === 'RuleRoost' && t === 'roost') score(g, by, g.tier ? 3 : 2)
   if (t === 'station') delete b.station
   if (t === 'post') g.funds = Math.ceil(g.funds / 2)
   if (t === 'plot') {
     if (b.plot.kind === 'raid')
-      for (const j of links[i])
+      for (const j of g.links[i])
         if (available(g, 7) > 0 && canPlace(g.board[j], 7)) g.board[j].w[7]++
     delete b.plot
   }
@@ -248,8 +386,7 @@ export function removePiece(g, i, t, by) {
   }
   if (t === 'sympathy') outrage(g, by, i)
   if (t === 'base') {
-    for (const c of [...g.support])
-      if (match(c, suits[i])) drop(g, g.support, c)
+    for (const c of [...g.support]) if (matches(g, i, c)) drop(g, g.support, c)
     g.officers = Math.floor(g.officers / 2)
     while (!count(g, 'base') && g.support.length > 5)
       drop(g, g.support, g.support[0])
@@ -257,32 +394,76 @@ export function removePiece(g, i, t, by) {
 }
 export function damage(g, i, f, n, by, inBattle = false) {
   const b = g.board[i]
-  if (f === 3) {
-    g.damaged = Math.min(g.players[3].items.length, g.damaged + n)
+  if (vagabond(f)) {
+    const v = traveler(g, f)
+    v.damaged = Math.min(g.players[f].items.length, v.damaged + n)
     return
   }
+  if (b.shield === f && f !== by) return
   const lost = Math.min(n, b.w[f])
   b.w[f] -= lost
-  if (f === 5 && inBattle && by === g.f) g.acolytes += lost
+  if (lost && g.alt && g.seats.some((x) => effect(g, x, 'coffin_makers')))
+    g.fallen = (g.fallen || 0) + lost
+  if (g.scenario === 'BurrowWarfare' && inBattle && f === 6) g.burrow += lost
+  if (g.scenario === 'AngryOtters' && by === 4)
+    g.funds = Math.min(15, g.funds + lost)
+  if (g.scenario === 'Conquest') {
+    if (by === 5 && g.f === 5 && inBattle)
+      g.acolytes += Math.min(available(g, 5), lost)
+  } else if (f === 5 && inBattle && by === g.f) g.acolytes += lost
   if (f === 8 && g.lord === i && !b.w[8]) g.lord = null
-  if (by === 3 && lost) {
-    score(g, 3, lost - Number(g.relations[f] !== -1))
-    g.relations[f] = -1
+  if (vagabond(by) && lost) {
+    score(g, by, lost - Number(traveler(g, by).relations[f] !== -1))
+    traveler(g, by).relations[f] = -1
   }
   let vp = 0
   for (let j = lost; j < n; j++) {
     const t = b.p.find((t) => owner[t] === f)
     if (!f && b.wood) b.wood--
-    else if (t) removePiece(g, i, t, by)
-    else break
+    else if (t) {
+      if (
+        inBattle &&
+        (g.scenario === 'Fortified' ||
+          g.bots?.[0]?.traits.includes('Fortified')) &&
+        f === 0 &&
+        isBuilding(t) &&
+        ++j >= n
+      )
+        break
+      removePiece(g, i, t, by)
+      if (
+        (g.scenario === 'Popularity' ||
+          g.bots?.[2]?.traits.includes('Popularity')) &&
+        t === 'sympathy'
+      )
+        continue
+    } else break
     vp++
   }
   score(g, by, vp + Number(vp > 0 && by === 1 && !g.leader))
-  if (f === 0 && lost >= 2 && g.board[0].p.includes('keep')) {
-    const h = g.players[0].hand,
-      k = h.find((c) => match(c, suits[i]))
-    if (k) {
+  if (lost && f !== 5 && ally(g, f, 'FelinePhysicians')) {
+    const h = g.players[f].hand,
+      k = h.find((c) => matches(g, i, c))
+    const home = g.board.find((b) => has(b, f) && canPlace(b, f))
+    if (k && home) {
       drop(g, h, k)
+      home.w[f] += lost
+      return
+    }
+  }
+  if (
+    f === 0 &&
+    lost >= (g.scenario === 'Medic' ? 1 : 2) &&
+    g.board[0].p.includes('keep')
+  ) {
+    const h = g.players[0].hand,
+      k = h.find((c) => matches(g, i, c))
+    if (g.bots?.[0]?.traits.includes('Hospitals') && inBattle && g.f !== 0) {
+      g.board[0].w[0] += 2
+      return
+    }
+    if (k || g.scenario === 'Medic') {
+      if (g.scenario !== 'Medic') drop(g, h, k)
       g.board[0].w[0] += lost
       log(g, 'Field Hospitals return ' + lost + ' warriors to the Keep.')
     }
@@ -294,6 +475,8 @@ export function spend(g, f, t) {
   const a = g.players[f].effects,
     k = a.find((c) => type(c) === t)
   if (k) {
+    if (t === 'soup_kitchens')
+      for (const b of g.board) b.soup = b.soup?.filter((x) => x !== f)
     drop(g, a, k)
     return 1
   }
@@ -302,8 +485,14 @@ export function spend(g, f, t) {
 export function fight(g, i, d) {
   const f = g.f,
     b = g.board[i]
+  if (
+    f === 3 &&
+    (g.scenario === 'Marksman' || g.bots?.[3]?.traits.includes('Marksman'))
+  )
+    damage(g, i, d, 1, f)
+  if (g.bots?.[f]) g.used.push('botAttack')
   const ambush = (p) =>
-    g.players[p].hand.find((c) => type(c) === 'ambush' && match(c, suits[i]))
+    g.players[p].hand.find((c) => type(c) === 'ambush' && matches(g, i, c))
   if (ambush(d) && !effect(g, f, 'scouting_party')) {
     drop(g, g.players[d].hand, ambush(d))
     if (ambush(f)) {
@@ -316,14 +505,31 @@ export function fight(g, i, d) {
   }
   if (!b.w[f] || g.winner !== null) return
   const strength = (p) =>
-    p === 3
+    vagabond(p)
       ? Math.max(
           0,
-          g.players[3].items.filter((t) => t === 'sword').length - g.damaged,
+          g.players[p].items.filter((t) => t === 'sword').length -
+            traveler(g, p).damaged,
         )
       : b.w[p]
   const roll = () => Math.floor(random(g) * 4)
-  const dice = [roll(), roll()].sort((a, b) => (d === 2 ? a - b : b - a))
+  const scout =
+    ally(g, d, 'RabbitScouts') &&
+    g.players[d].hand.find((c) => matches(g, i, c))
+  if (scout) drop(g, g.players[d].hand, scout)
+  if (
+    d === 2 &&
+    g.bots?.[2]?.traits.includes('Informants') &&
+    !b.w[2] &&
+    b.p.includes('sympathy')
+  )
+    damage(g, i, f, 1, 2)
+  const dice = [roll(), roll()].sort((a, b) =>
+    scout ||
+    (d === 2 && (!g.bots?.[2] || g.bots[2].traits.includes('Veterans')))
+      ? a - b
+      : b - a,
+  )
   let a = Math.min(dice[0], strength(f)),
     r = Math.min(dice[1], strength(d))
   if (g.mercenaries && d !== 4 && b.w[4])
@@ -331,9 +537,42 @@ export function fight(g, i, d) {
   if (a && spend(g, d, 'armorers')) a = 0
   if (r && spend(g, f, 'armorers')) r = 0
   if (!strength(d)) a++
-  if (d === 7 && b.plot && !b.plot.face) r++
+  if (d === 7 && b.plot && !b.plot.face && g.scenario !== 'OffensiveAgents') r++
+  if (f === 7 && b.plot && !b.plot.face && g.scenario === 'OffensiveAgents') a++
+  if (g.scenario === 'NavalWarfare') {
+    const coast = g.tier ? g.landmarks.Ferry === i : g.river.includes(i)
+    if ((f === 4 && coast) || (d === 4 && !coast)) a++
+    if ((d === 4 && coast) || (f === 4 && !coast)) r++
+  }
+  if (traveler(g, f).character === 'Ronin' && vagabond(f)) a++
+  for (const v of g.seats)
+    if (
+      vagabond(v) &&
+      traveler(g, v).character === 'Arbiter' &&
+      !vagabond(f) &&
+      !vagabond(d) &&
+      b.w[v] &&
+      traveler(g, v).damaged === 0
+    ) {
+      r += Math.max(0, Math.min(2, dice[1] - strength(d)))
+      score(g, v, 1)
+    }
+  if (g.alt)
+    for (const p of [f, d])
+      for (const s of ['fox', 'rabbit', 'mouse'])
+        if ((b.city || g.suits[i] === s) && effect(g, p, s + '_partisans')) {
+          if (p === f) a++
+          else r++
+          const h = g.players[p].hand
+          for (const k of [...h]) if (suit(k) !== s) drop(g, h, k)
+          break
+        }
   if (f === 8 && g.lord === i && g.mood === 'Wrathful') a++
   if (d === 8 && g.lord === i && g.mood === 'Stubborn') a = Math.max(0, a - 1)
+  if (ally(g, f, 'RavenSentries') && b.p.some((t) => owner[t] === f)) a++
+  if (ally(g, d, 'RavenSentries') && b.p.some((t) => owner[t] === d)) r++
+  if (ally(g, d, 'BadgerBodyguards')) a = Math.max(0, a - 1)
+  if (ally(g, f, 'BadgerBodyguards')) r = Math.max(0, r - 1)
   if (b.relics?.length) {
     if (d === 9) a = Math.max(0, a - 1)
     if (f === 9) r = Math.max(0, r - 1)
@@ -365,7 +604,7 @@ export function fight(g, i, d) {
 export function military(g, add, kind, required = 'bird') {
   const { f, board } = g
   board.forEach((b, i) => {
-    if (required !== 'bird' && suits[i] !== required) return
+    if (required !== 'bird' && !b.city && g.suits[i] !== required) return
     const at = { i }
     if (
       kind === 'Recruit' &&
@@ -384,12 +623,27 @@ export function military(g, add, kind, required = 'bird') {
     )
       add(kind, 'Roost · ' + sites[i], at, 11)
     if (!b.w[f]) return
-    if (kind === 'Battle' && (f !== 3 || g.damaged === 0)) {
+    if (
+      kind === 'Battle' &&
+      !(
+        g.bots?.[f]?.traits.includes('Adventurer') &&
+        g.used.includes('botAttack')
+      ) &&
+      !(g.scenario === 'Pacifist' && f === 3) &&
+      !(g.scenario === 'MobJustice' && f === 8 && !b.p.includes('mob')) &&
+      (!vagabond(f) || traveler(g, f).damaged === 0)
+    ) {
       for (const d of g.seats)
         if (
           d !== f &&
+          b.shield !== d &&
+          !(g.team?.includes(d) && g.team.includes(f)) &&
+          !(
+            (vagabond(f) && d === traveler(g, f).partner) ||
+            (vagabond(d) && f === traveler(g, d).partner)
+          ) &&
           has(b, d) &&
-          (d !== 3 || g.damaged < g.players[3].items.length)
+          (!vagabond(d) || traveler(g, d).damaged < g.players[d].items.length)
         )
           add(
             kind,
@@ -401,17 +655,30 @@ export function military(g, add, kind, required = 'bird') {
           )
     }
     if (kind === 'Move' || kind === 'Slip') {
-      if (f !== 7 && b.plot?.face === 'snare') return
+      if (b.stop === f || (f !== 7 && b.plot?.face === 'snare')) return
       for (const j of adjacent(g, i)) {
         const dst = board[j]
+        if (dst.scorched) continue
         if (
-          ![3, 7].includes(f) &&
+          ![3, 7, 10].includes(f) &&
+          !effect(g, f, 'corvid_planners') &&
+          !(
+            ally(g, f, 'OtterDivers') &&
+            (g.river.includes(i) || g.river.includes(j))
+          ) &&
           !(f === 8 && g.lord === i) &&
           ruler(b) !== f &&
           ruler(dst) !== f
         )
           continue
-        const max = b.w[f]
+        const restricted =
+          g.scenario === 'Trailblazer' &&
+          f === 6 &&
+          g.links[i].includes(j) &&
+          !g.opened?.includes([i, j].sort().join('-')) &&
+          !(b.p.includes('tunnel') && dst.p.includes('tunnel'))
+        if (restricted && g.tier) continue
+        const max = restricted ? 1 : b.w[f]
         let weight = 1
         if (f === 4) weight += !dst.p.includes('post') ? 2 : 0
         if (f === 6) weight += !has(dst, 6) && max > 1 ? 5 : 0
@@ -424,7 +691,7 @@ export function military(g, add, kind, required = 'bird') {
             (!dst.p.includes('roost') && free(dst, j) > 0 && max > 1 ? 6 : 0) +
             (max > 2 ? 2 : 0)
         if (!f) weight += dst.w[1] && max > 1 ? 4 : 0
-        if (f === 3) weight += dst.ruin ? 7 : 0
+        if (vagabond(f)) weight += dst.ruin ? 7 : 0
         if (f === 2) weight += !dst.p.includes('sympathy') ? 3 : 0
         add(kind, sites[i] + ' → ' + sites[j], { i, j, max }, weight)
       }

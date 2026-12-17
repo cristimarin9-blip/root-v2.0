@@ -1,6 +1,6 @@
 # Root v2.0
 
-Play an unofficial browser adaptation of Root on the autumn board. Start Solo Play against computer opponents or Pass & Play on one device. Choose two to six distinct factions in any order, an Eyrie leader when applicable, and a 15 or 30 point target. Games save automatically to the current browser and origin.
+Play an unofficial browser adaptation of Root on four woodland maps. Start Solo Play against computer opponents or Pass & Play on one device. Choose two to six distinct factions in any order, an Eyrie leader when applicable, and a 15 or 30 point target. Games save automatically to the current browser and origin.
 
 ## Choosing factions
 
@@ -17,9 +17,30 @@ The four original factions are the Marquise de Cat, Eyrie Dynasties, Woodland Al
 | Lord of the Hundreds | Choose moods, advance the warlord, raze with mobs and build a hoard. |
 | Keepers in Iron | Manage the retinue, encamp at waystations, delve and recover relics. |
 
+## Maps and extras
+
+Open **Map & extras** below the faction portraits in either mode. During a match, select the map name to open the field guide for the current setup.
+
+| Map | Rules |
+| --- | --- |
+| Autumn | Fixed clearing suits by default, with an option to shuffle. |
+| Winter | Shuffled suits and paths around the frozen river. |
+| Lake | Move the Ferry between four coastal clearings to draw a card. |
+| Mountain | Spend a card to open one of six blocked paths. Rule the Tower at dusk to score. |
+
+**Landmarks** lets you select up to two extras. The Ferry and Tower are included on their home maps. The Black Market trades face-down cards, the Elder Treetop adds a building slot, the Lost City matches every clearing suit and the Legendary Forge reserves four items.
+
+**Hirelings** offers all 13 pairs. Choose up to three, or enable random selection. Pairs belonging to seated factions are excluded. Auto uses three promoted sides with two seats, two with three seats, one with four seats and none with five or six. At 4, 8 and 12 points, the first player to end a turn at that threshold claims a hireling. Control expires after a die roll determines the number of turns. Choose another controller when the last marker expires.
+
+**Deck & heroes** adds an Exiles & Partisans deck with 18 powers, optional dominance cards and nine Vagabond characters. Classic keeps the simple quest action. Choosing a character enables the 15-card quest deck. Add a second Vagabond for a shared quest deck and two items per ruin. Dominance is available at 10 points. The Vagabond can form a coalition with a lowest-scoring rival.
+
+**Clockwork** lets you configure any computer-controlled base faction as a bot with an order card, four difficulty settings and four optional traits. **Faction draft** uses a random pool, reverse seat order and a choice of three cards from five. Drafting replaces manual faction choices and uses standard computer opponents.
+
+In Solo Play, **Challenges** opens 52 scenario presets. Each has Normal and Heroic settings. Six also have Legendary settings. A check mark records a win on this browser. Starting a challenge replaces the current match after confirmation.
+
 ## Run and verify
 
-Run `npm start` with Python 3 installed, then visit [the game](http://localhost:3000/). The static client uses native JavaScript modules. Run `npm test` with Node 22 or later to exercise the rules and simulate 355 matches, including every two-faction matchup and 100 six-player games.
+Run `npm start` with Python 3 installed, then visit [the game](http://localhost:3000/). The static client uses native JavaScript modules. Run `npm test` with Node 22 or later to exercise the rules and simulate 885 matches covering every two-faction pairing among the ten factions, six-player games, all challenge variants, alternate decks, Clockwork and both Vagabonds.
 
 ## Cloudflare
 
@@ -31,8 +52,12 @@ Run `npm start` with Python 3 installed, then visit [the game](http://localhost:
 
 The uploaded Unity Android build contained native libraries and assets. This project runs a separate JavaScript rules engine.
 
-This version uses a 2D board with fixed starting clearings, a subset of the standard deck, simplified crafting and battle timing, automatic card and casualty selection, and a simplified Vagabond action and quest system. The expansion rules also simplify service payments, minister abilities, warlord advances and retinue timing. Relic caches sit at clearing edges. Computer opponents use weighted legal actions. Online accounts, network multiplayer, campaigns, alternate maps, dominance victories, the native 3D scenes and Android modifications are outside this build. Save files are local to this version.
+The browser game uses a 2D board with fixed starting clearings, including after a draft. It adapts the app’s playmat art, routes and rules for browser play. It simplifies card lists and costs, quest item requirements, crafting and battle timing, service payments, minister abilities, warlord advances and retinue timing. Relic caches sit at clearing edges. The game resolves some card choices, casualties, hireling movement and attacks automatically. Landmark locations are assigned during setup. The Ferry uses a separate once-per-turn action.
+
+The Clockwork opponents use order cards to prioritize legal actions in this engine. Challenges adapt the supplied objectives, with simplified setups, opponent behavior and difficulty modifiers. Simulations check game completion and state integrity. They do not establish balance or verify every human victory path.
+
+Games, challenge progress and preferences stay in the current browser. Online accounts, network matches, leaderboards, store services, the native tutorial sequence, 3D scenes and Android modifications are outside this build.
 
 ## Credits
 
-Original game by Cole Wehrle, illustrated by Kyle Ferrin, published by Leder Games. The digital adaptation is by Dire Wolf. The title, menu, portraits, interface sprites, audio and body typeface are adapted from the supplied Root v2.1.5 APK. The autumn board, card faces, tabletop tokens, title typeface and data references come from the [earlier Root project](https://github.com/cristimarin9-blip/root/tree/0888016afb3e576f4adeca9d52206266007f20dc) by Cameron Eldridge. Original materials belong to their respective owners. No Android binaries are distributed with the browser build.
+Original game by Cole Wehrle, illustrated by Kyle Ferrin, published by Leder Games. The digital adaptation is by Dire Wolf. The title, menu, Lake and Mountain playmats, portraits, expansion icons, challenge art, interface sprites, audio and body typeface are adapted from the supplied Root v2.1.5 APK. The Autumn and Winter boards, standard card and quest faces, tabletop tokens, title typeface and data references come from the [earlier Root project](https://github.com/cristimarin9-blip/root/tree/0888016afb3e576f4adeca9d52206266007f20dc) by Cameron Eldridge. Original materials belong to their respective owners. No Android binaries are distributed with the browser build.
