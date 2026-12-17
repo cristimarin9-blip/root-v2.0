@@ -378,3 +378,63 @@ test('battle display keeps starting unit counts even if ambush prevents dice', (
   assert.deepEqual(g.battle.units, [1, 3])
   assert.equal(g.board[0].w[0], 0)
 })
+
+test('the Duchy can split the Burrow across deployments without losing warriors', () => {
+  const g = start({ seats: [6, 0], seed: 12 })
+  const a = actions(g).find((a) => a.kind === 'Deploy')
+  assert.equal(a.min, 1)
+  assert.equal(a.max, 4)
+  const startCount = g.board[a.i].w[6]
+  const supply = available(g, 6)
+  play(g, a, 2)
+  assert.equal(g.left, 1)
+  assert.equal(g.burrow, 2)
+  assert.equal(g.board[a.i].w[6], startCount + 2)
+  assert.equal(available(g, 6), supply)
+  assert.match(g.log[0].text, /2 warriors from Burrow/)
+  const again = actions(g).find((a) => a.kind === 'Deploy')
+  assert.equal(again.max, 2)
+  play(g, again, 2)
+  assert.equal(g.burrow, 0)
+  assert.equal(g.board[a.i].w[6], startCount + 4)
+  assert.equal(g.left, 0)
+})
+test('digging allows zero through four Burrow warriors and spends one card and action', () => {
+  for (const [stock, n] of [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [3, 2],
+    [6, 4],
+  ]) {
+    const g = start({ seats: [6, 0], seed: 12 })
+    g.burrow = stock
+    const a = actions(g).find((a) => a.kind === 'Dig')
+    assert.equal(a.min, 0)
+    assert.equal(a.max, Math.min(stock, 4))
+    const before = g.board[a.i].w[6]
+    const cards = hand(g).length
+    play(g, a, n)
+    assert.equal(hand(g).length, cards - 1)
+    assert.equal(g.left, 1)
+    assert.equal(g.burrow, stock - n)
+    assert.equal(g.board[a.i].w[6], before + n)
+    assert.ok(g.board[a.i].p.includes('tunnel'))
+    assert.equal(
+      actions(g).some((a) => a.kind === 'Deploy'),
+      stock > n,
+    )
+  }
+})
+test('invalid Burrow amounts leave cards, log, warriors and actions untouched', () => {
+  const g = start({ seats: [6, 0], seed: 12 })
+  g.burrow = 6
+  for (const kind of ['Dig', 'Deploy']) {
+    const a = actions(g).find((a) => a.kind === kind)
+    const saved = structuredClone(g)
+    for (const n of [a.min - 1, a.max + 1, 1.5, NaN]) {
+      play(g, a, n)
+      assert.deepEqual(g, saved)
+    }
+  }
+})

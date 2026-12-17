@@ -1158,6 +1158,8 @@ const hints = {
     'Guess the plot. A correct guess removes it. A wrong guess gives the Corvids your card.',
   Garden: 'Reveal a card to build a matching garden in a clearing you rule.',
   Score: 'Discard a matching card to score the gardens in its suit.',
+  Deploy: 'Choose a tunnel, then how many warriors to move from the Burrow.',
+  Dig: 'Choose a clearing and a matching card. Move up to four warriors from the Burrow.',
   Sway: 'Reveal matching cards from separate clearings with your pieces.',
   Plot: 'Spend warriors to place a hidden plot. Each additional plot costs one more warrior.',
   Advance: 'Move the warlord or attack at the warlord’s clearing.',
@@ -1612,14 +1614,41 @@ function updatePicker() {
 function spendCards(a) {
   picker = null
   popup.close()
-  if (a.max > 1) return moveAmount(a)
+  if (a.max > (a.min ?? 1)) return moveAmount(a)
   perform(a)
 }
 function moveAmount(a) {
+  if (a.fromBurrow) {
+    modal(
+      a.kind === 'Dig' ? 'Dig a tunnel' : 'Deploy from Burrow',
+      `<h3>${suitImg(g.suits[a.i])} ${a.label}</h3>
+      <div class="burrowCounts" aria-live="polite">
+        <div>${img(flatPieces() ? 'head6' : 'mini-6')}<b id="amount">${a.max}</b><span>Moving</span></div>
+        <div>${img(flatPieces() ? 'burrowToken' : 'mini-burrow')}<b id="remaining">${g.burrow - a.max}</b><span>Left in Burrow</span></div>
+      </div>
+      <div class="burrowSlider">
+        ${btn('fewer', '−', 'small', 'aria-label="Move one fewer warrior"')}
+        <input type="range" aria-label="Warriors to move" id="quantity" min="${a.min}" max="${a.max}" value="${a.max}">
+        ${btn('more', '+', 'small', 'aria-label="Move one more warrior"')}
+      </div>
+      ${stripe('move-' + options.indexOf(a), a.kind === 'Dig' ? 'Dig tunnel' : 'Deploy')}`,
+      'burrowMove',
+    )
+    updateQuantity(popup.querySelector('#quantity'))
+    return
+  }
   modal(
     'Move warriors',
     `<p>${a.label}</p><input type="range" id="quantity" min="1" max="${a.max}" value="${a.max}"><h3 id="amount">${a.max}</h3>${stripe('move-' + options.indexOf(a), 'Move')}`,
   )
+}
+function updateQuantity(input) {
+  const n = input.valueAsNumber
+  popup.querySelector('#amount').textContent = n
+  if (!popup.classList.contains('burrowMove')) return
+  popup.querySelector('#remaining').textContent = g.burrow - n
+  popup.querySelector('[data-id=fewer]').disabled = n <= Number(input.min)
+  popup.querySelector('[data-id=more]').disabled = n >= Number(input.max)
 }
 function closeModal() {
   picker = null
@@ -2000,6 +2029,8 @@ function click(id) {
         )
         if (targets.length === 1 && targets[0].field)
           return chooseCards(targets[0])
+        if (filter.kind === 'Deploy' && targets.length === 1)
+          return click('do-' + options.indexOf(targets[0].first))
       }
       const action = matches.length === 1 ? matches[0] : null
       if (matches.length > 1) {
@@ -2019,7 +2050,7 @@ function click(id) {
       if (!a) return
       const group = groupActions(active()).find((group) => group.first === a)
       if (group?.field) return chooseCards(group)
-      if (a.max > 1) return moveAmount(a)
+      if (a.max > (a.min ?? 1)) return moveAmount(a)
       if (
         a.kind === 'End' &&
         g.left > 0 &&
@@ -2034,6 +2065,14 @@ function click(id) {
           `<p>You have ${g.left} unused action(s).</p>${stripe('end-' + v, 'End turn')}${btn('close', 'Keep playing', 'small')}`,
         )
       perform(a)
+      break
+    }
+    case 'fewer':
+    case 'more': {
+      const input = popup.querySelector('#quantity')
+      if (cmd === 'more') input.stepUp()
+      else input.stepDown()
+      updateQuantity(input)
       break
     }
     case 'move':
@@ -2075,7 +2114,7 @@ document.addEventListener('keydown', (e) => {
 })
 document.addEventListener('input', (e) => {
   const { id, value, checked } = e.target
-  if (id === 'quantity') document.querySelector('#amount').textContent = value
+  if (id === 'quantity') updateQuantity(e.target)
   if (['music', 'sound', 'fast'].includes(id)) {
     prefs[id] = id === 'fast' ? checked : Number(value)
     write('root.settings', prefs)

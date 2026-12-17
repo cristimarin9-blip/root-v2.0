@@ -1887,6 +1887,70 @@ aside {
 .burrowPanel .stripe {
   font-size: 1.1em;
 }
+.burrowCounts,
+.burrowSlider {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  margin: 1em auto;
+}
+.burrowCounts div {
+  flex: 1;
+  border: 1px solid #764f3580;
+  background: #fffae783;
+  padding: 0.45em 0;
+  border-radius: 5px;
+}
+.burrowCounts img {
+  width: min(3.7em, 14dvh);
+  vertical-align: middle;
+}
+.burrowCounts b {
+  margin-left: 0.25em;
+  font:
+    1.8em Root,
+    serif;
+  vertical-align: middle;
+}
+.burrowCounts span {
+  display: block;
+  margin-top: 0.18em;
+}
+.burrowSlider input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+}
+.burrowSlider button {
+  width: 44px;
+  height: 44px;
+  font-size: 1.45em;
+  padding: 0;
+}
+.burrowSlider button:disabled {
+  opacity: 0.4;
+}
+.burrowMove .stripe {
+  margin: 0 auto;
+}
+@media (max-height: 440px) {
+  .burrowMove {
+    padding: 10px;
+    font-size: 15px;
+    max-height: 94dvh;
+  }
+  .burrowCounts div {
+    padding: 0.2em 0;
+  }
+  .burrowMove .modal-head,
+  .burrowCounts,
+  .burrowSlider {
+    margin: 0 auto 0.3em;
+  }
+  .burrowMove h3 {
+    margin-bottom: 0.3em;
+  }
+}
 .flat .unit:before,
 .flat .footprint.occupied:before {
   display: none;

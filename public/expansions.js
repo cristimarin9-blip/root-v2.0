@@ -546,8 +546,8 @@ function duchy(g, add, end) {
     if (g.left && g.burrow && b.p.includes('tunnel'))
       add(
         'Deploy',
-        sites[i] + ' · ' + g.burrow + ' from Burrow',
-        { i },
+        sites[i],
+        { i, fromBurrow: true, min: 1, max: g.burrow },
         b.w[6] < 2 ? 7 : 3,
       )
     if (
@@ -559,7 +559,7 @@ function duchy(g, add, end) {
         add(
           'Dig',
           sites[i] + ' · ' + cardName(card),
-          { i, card },
+          { i, card, fromBurrow: true, min: 0, max: Math.min(4, g.burrow) },
           hand(g).length > 2 ? 7 : 2,
         )
     if ((g.left || office) && free(b, i) > 0 && ruler(b) === 6)
@@ -904,7 +904,7 @@ function flip(g, i) {
     }
   }
 }
-export function playExpansion(g, a, move) {
+export function playExpansion(g, a, move, n) {
   const { i, j, kind, card, d, t, cost, office } = a
   const { f, board } = g,
     b = board[i],
@@ -969,15 +969,12 @@ export function playExpansion(g, a, move) {
     }
     if (office) g.used.push(office)
     else g.left--
-    if (kind === 'Deploy') {
-      b.w[6] += g.burrow
-      g.burrow = 0
-    }
     if (kind === 'Recruit') g.burrow++
     if (kind === 'Dig') {
       drop(g, h, card)
       b.p.push('tunnel')
-      const n = Math.min(4, g.burrow)
+    }
+    if (a.fromBurrow) {
       b.w[6] += n
       g.burrow -= n
     }

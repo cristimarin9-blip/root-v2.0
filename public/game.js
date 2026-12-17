@@ -647,7 +647,10 @@ function sympathy(g, b) {
   b.p.push('sympathy')
   score(g, 2, [0, 1, 1, 1, 2, 2, 3, 3, 4, 4][n])
 }
-export function play(g, a, n = 1) {
+export function play(g, a, n = a.fromBurrow ? a.max : 1) {
+  if (a.fromBurrow) {
+    if (!Number.isInteger(n) || n < a.min || n > a.max || n > g.burrow) return
+  }
   resolve(g, a, n)
   if (g.winner === null && g.scenario) checkWin(g, g.seats[0])
 }
@@ -665,6 +668,9 @@ function resolve(g, a, n) {
       kind +
         ' · ' +
         (kind === 'Plot' ? sites[i] : a.label) +
+        (a.fromBurrow
+          ? ' · ' + n + (n === 1 ? ' warrior' : ' warriors') + ' from Burrow'
+          : '') +
         (kind === 'Build' && !f ? ' at ' + sites[i] : ''),
     )
   if (kind === 'Service' || kind === 'Expose') return serviceAction(g, a)
@@ -765,7 +771,7 @@ function resolve(g, a, n) {
     else if (k === 'command_warren') fight(g, i, d)
     return
   }
-  if (f >= 4 && f < 10) return playExpansion(g, a, move)
+  if (f >= 4 && f < 10) return playExpansion(g, a, move, n)
   if (kind === 'Next') {
     if (g.stage === 'Birdsong') {
       g.stage = 'Daylight'
@@ -952,7 +958,10 @@ export function choose(g) {
               : 0),
         }))
         .sort((a, b) => b.value - a.value)[0].a
-  return [action, Math.max(1, (action.max || 1) - 1)]
+  return [
+    action,
+    action.fromBurrow ? action.max : Math.max(1, (action.max || 1) - 1),
+  ]
 }
 
 // Draft private five-card hands from the same deck the resulting match will use.
