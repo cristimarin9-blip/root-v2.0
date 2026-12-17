@@ -5,7 +5,9 @@ Play an unofficial browser adaptation of Root on four woodland maps. Start Solo 
 ## Playing on the map
 
 - Tap a warrior, score or active character portrait to see the faction’s tracks, items and powers. When choosing an action, tap the clearing to set its origin or destination.
-- Tap the item supply at the top of the map for stock and current crafting options. Green highlights show what you can craft. A gold star indicates that the Legendary Forge reserves one copy.
+- Choose **Settings → Map pieces** to switch between 3D miniatures and 2D tokens. The choice stays in this browser across matches. Both views use the same slots and save.
+- When the Underground Duchy is playing, its Burrow shows the current number of warriors, including zero. Tap it to inspect connected tunnels or deploy when that action is available.
+- Tap the item spaces at the top of the map for stock and current crafting options. Each copy occupies one space on the printed Autumn and Winter tracks. Lake and Mountain use the same two rows along the top edge. Green highlights show what you can craft. A gold star indicates that the Legendary Forge reserves one copy.
 - Hover over a card to enlarge it. On a touchscreen, press and hold to preview, then release. Tap a Riverfolk offer to buy it for the displayed number of warriors.
 - Use Clear on Mountain to open a hidden pass. The route appears when the card is spent.
 - The scroll button opens the colour-coded game log. Movement and building animations respect reduced motion settings.

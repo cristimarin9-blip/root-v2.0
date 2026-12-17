@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { free, isBuilding, owner, score, start } from '../public/game.js'
 import { maps } from '../public/maps.js'
-import { layout } from '../public/tabletop.js'
+import { layout, itemSpaces, mapFeatures } from '../public/tabletop.js'
 import { factionBoard } from '../public/faction-board.js'
 
 function asset(name) {
@@ -77,4 +77,58 @@ test('scoring outside a turn uses the scoring faction in the log', () => {
   score(g, 2, 1)
   assert.equal(g.log[0].f, 2)
   assert.equal(g.f, 0)
+})
+
+test('each printed item space holds one copy in the order shown on the map', () => {
+  const g = start()
+  const slots = itemSpaces(g)
+  assert.deepEqual(
+    slots.map((s) => s.kind),
+    [
+      'bag',
+      'boot',
+      'crossbow',
+      'sword',
+      'tea',
+      'coin',
+      'bag',
+      'boot',
+      'hammer',
+      'sword',
+      'tea',
+      'coin',
+    ],
+  )
+  assert.ok(slots.every((s) => s.filled))
+  g.forge = ['boot', 'hammer']
+  g.stock.boot = 1
+  g.stock.crossbow = 0
+  const remaining = itemSpaces(g)
+  assert.deepEqual(
+    remaining.map((s, i) => (s.filled ? null : i)).filter((i) => i !== null),
+    [2, 7],
+  )
+  assert.deepEqual(
+    remaining.filter((s) => s.reserved).map((s) => s.kind),
+    ['boot', 'hammer'],
+  )
+  g.stock.boot = 0
+  assert.ok(remaining[1].filled)
+  assert.ok(
+    itemSpaces(g)
+      .filter((s) => s.kind === 'boot')
+      .every((s) => !s.filled && !s.reserved),
+  )
+})
+test('every map has room for the supply and the Duchy Burrow in both views', () => {
+  for (const name of ['mini-burrow', 'burrowToken', 'keepToken']) asset(name)
+  for (const map of Object.keys(maps)) {
+    const {
+      supply: [x, y],
+      burrow: [a, b],
+    } = mapFeatures[map]
+    assert.ok(x >= 98 && x <= 802 && y >= 25 && y <= 625, map)
+    assert.ok(a >= 52 && a <= 848 && b >= 44 && b <= 606, map)
+    assert.ok(Math.abs(a - x) > 150 || Math.abs(b - y) > 69, map)
+  }
 })

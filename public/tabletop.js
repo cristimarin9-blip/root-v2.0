@@ -151,6 +151,32 @@ export function layout(map, [x, y], i, size, tree) {
 }
 export const place = ([x, y]) => 'left:' + x / 9 + '%;top:' + y / 6.5 + '%'
 
+// Centre of the two rows of six craftable items, and space for the
+// off-map Burrow. Lake and Mountain have no printed item silhouettes.
+export const mapFeatures = {
+  autumn: { supply: [284, 35], burrow: [831, 465] },
+  winter: { supply: [534, 54], burrow: [700, 290] },
+  lake: { supply: [246, 31], burrow: [802, 49] },
+  mountain: { supply: [264, 33], burrow: [826, 52] },
+}
+const itemRows = [
+  ['bag', 'boot', 'crossbow', 'sword', 'tea', 'coin'],
+  ['bag', 'boot', 'hammer', 'sword', 'tea', 'coin'],
+]
+export function itemSpaces({ stock, forge }) {
+  return itemRows.flatMap((row, r) =>
+    row.map((k) => {
+      const first = r === 0 || !itemRows[0].includes(k)
+      const filled = stock[k] > (first ? 0 : 1)
+      return {
+        kind: k,
+        filled,
+        reserved: filled && first && !!forge?.includes(k),
+      }
+    }),
+  )
+}
+
 // Closed roads are printed on the playmat. Paint the surrounding mountain
 // texture over each one independently without obscuring the main river.
 const passes = {
@@ -253,7 +279,7 @@ export function mountain(canvas, source, closed) {
 }
 
 // Only animate committed changes. Repainting a filter, modal or saved game is static.
-export function animatePieces(map, before, after) {
+export function animatePieces(map, before, after, fromBurrow) {
   if (!map || !before || matchMedia('(prefers-reduced-motion: reduce)').matches)
     return
   const origin = new Map()
@@ -269,7 +295,10 @@ export function animatePieces(map, before, after) {
     if (Number.isNaN(f)) {
       if (before[i].p.filter((t) => t === type).length >= Number(slot)) continue
     } else if (before[i].w[f] >= after[i].w[f]) continue
-    const from = map.querySelector('[data-id="site-' + origin.get(f) + '"]')
+    const from =
+      f === 6 && fromBurrow
+        ? map.querySelector('.burrow')
+        : map.querySelector('[data-id="site-' + origin.get(f) + '"]')
     const box = piece.getBoundingClientRect(),
       start = from?.getBoundingClientRect()
     const dx = start

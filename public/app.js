@@ -1,4 +1,11 @@
-import { layout, place, mountain, animatePieces } from './tabletop.js'
+import {
+  layout,
+  place,
+  mountain,
+  animatePieces,
+  mapFeatures,
+  itemSpaces,
+} from './tabletop.js'
 import { factionBoard } from './faction-board.js'
 import { installZoom, clearZoom } from './zoom.js'
 import { bots } from './clockwork.js'
@@ -581,6 +588,56 @@ function extraTokens(b, i) {
     (g.forests && g.forests[i].some(Boolean) ? img('leaf', 'token') : '')
   )
 }
+const flatPieces = () => prefs.pieces === '2d'
+function mapSupply() {
+  const craftable = new Set(
+    options.filter((a) => a.kind === 'Craft').map((a) => a.item),
+  )
+  const cells = itemSpaces(g).map(({ kind, filled, reserved }) => {
+    const ready =
+      filled && craftable.has(kind) && (!reserved || g.stock[kind] === 1)
+    const cls = [
+      filled ? 'stocked' : 'taken',
+      reserved ? 'forged' : '',
+      ready ? 'readyItem' : '',
+    ].join(' ')
+    return `<span class="${cls}" data-item="${kind}" title="${title(kind)} · ${g.stock[kind]} left${reserved ? ' · Legendary Forge' : ''}">${filled ? item(kind) : ''}</span>`
+  })
+  return btn(
+    'stock',
+    cells.join(''),
+    'supply',
+    `aria-label="Craftable items" style="${place(mapFeatures[g.map].supply)}"`,
+  )
+}
+function burrow() {
+  if (!g.seats.includes(6)) return ''
+  const count = g.burrow
+  const label = `Duchy Burrow · ${count} warrior${count === 1 ? '' : 's'}`
+  const terrain = img(flatPieces() ? 'burrowToken' : 'mini-burrow', 'den')
+  const warrior = count
+    ? img(flatPieces() ? 'head6' : 'mini-6', 'resident')
+    : ''
+  return btn(
+    'burrow',
+    terrain + warrior + `<span>Burrow <b>${count}</b></span>`,
+    'burrow f6',
+    `aria-label="${label}" title="${label}" style="${place(mapFeatures[g.map].burrow)}"`,
+  )
+}
+function inspectBurrow() {
+  const tunnels = g.board.flatMap((b, i) =>
+    b.p.includes('tunnel') ? [suitImg(g.suits[i]) + sites[i]] : [],
+  )
+  const deploy = options.some((a) => a.kind === 'Deploy')
+  modal(
+    'Duchy Burrow',
+    `<div class="burrowPanel">${img(flatPieces() ? 'burrowToken' : 'mini-burrow')}<h3>${head(6)} ${g.burrow} warrior${g.burrow === 1 ? '' : 's'} in the Burrow</h3>
+  <p>Connected tunnels</p><div>${tunnels.join(' · ') || 'None'}</div>
+  ${deploy ? stripe('deploy', 'Deploy via tunnel') : ''}
+  ${btn('faction-6', 'Duchy board', 'small')}</div>`,
+  )
+}
 function overlays() {
   const { coords } = maps[g.map]
   const pin = ([i, j], art, name) =>
@@ -600,17 +657,8 @@ function overlays() {
       'fieldbutton',
       'aria-label="Field guide"',
     ) +
-    btn(
-      'stock',
-      Object.entries(g.stock)
-        .map(
-          ([k, n]) =>
-            `<span class="${n ? '' : 'empty'} ${g.forge?.includes(k) ? 'forged' : ''} ${options.some((a) => a.kind === 'Craft' && a.item === k) ? 'readyItem' : ''}">${item(k)}<b>${n}</b></span>`,
-        )
-        .join(''),
-      'supply',
-      'aria-label="Craftable items"',
-    )
+    mapSupply() +
+    burrow()
   )
 }
 
@@ -678,6 +726,17 @@ function settings() {
   modal(
     'Settings',
     `<div class="settings">${['music', 'sound'].map((id) => `<label>${id === 'music' ? 'Music' : 'Sound effects'}<input type="range" id="${id}" min="0" max="100" value="${prefs[id]}"></label>`).join('')}
+ <fieldset class="pieceStyle"><legend>Map pieces</legend>
+ ${[
+   ['3d', '3D miniatures', 'mini-0', 'mini-sawmill'],
+   ['2d', '2D tokens', 'head0', 'sawmillToken'],
+ ]
+   .map(
+     ([value, label, unit, building]) =>
+       `<label><input type="radio" name="pieces" value="${value}" ${(flatPieces() ? '2d' : '3d') === value ? 'checked' : ''}><span>${img(unit)}${img(building)}</span>${label}</label>`,
+   )
+   .join('')}
+ </fieldset>
  <label>Fast computer turns <input type="checkbox" id="fast" ${prefs.fast ? 'checked' : ''}></label>
  ${document.fullscreenEnabled ? btn('fullscreen', document.fullscreenElement ? 'Exit full screen' : 'Full screen', 'small') : ''}
  ${btn('rules', 'How to Play', 'small')}
@@ -691,7 +750,7 @@ function rules() {
  <p>Reach ${screen === 'board' ? g.goal : 30} victory points first. Each faction scores differently. Removing rival buildings or tokens earns one point each. You can also craft items to score.</p>
  <p>Select a clearing to see its pieces and actions, or choose an action to highlight your options. Tap a card to see how to use it. The scroll shows recent turns.</p>
  <h3>Maps, hirelings and challenges</h3>
- <p>Use Map &amp; extras in the lineup to choose a map, additional landmarks, three hirelings, a card deck and a Vagabond character. In Solo Play, open Challenges for preset games. Tap a warrior or score to inspect its faction board. Select an action to target a clearing instead. Hold a card to enlarge it on a touchscreen, or hover with a mouse. Tap the item supply for crafting options. Tap the map name during play to read active rules, see quest cards and check remaining control turns.</p>
+ <p>Use Map &amp; extras in the lineup to choose a map, additional landmarks, three hirelings, a card deck and a Vagabond character. In Solo Play, open Challenges for preset games. Tap a warrior or score to inspect its faction board. Select an action to target a clearing instead. Hold a card to enlarge it on a touchscreen, or hover with a mouse. Tap the item spaces for crafting options. Tap the Burrow to check warriors and tunnels. Switch between 3D miniatures and 2D tokens in Settings. Tap the map name during play to read active rules, see quest cards and check remaining control turns.</p>
  <h3>Move &amp; battle</h3>
  <p>Move any number of your warriors along one path. You must rule either end. Count warriors and buildings to decide who rules. The Eyrie win ties. A garden gives the Cult rule. Corvids and the warlord move freely. The Vagabond moves freely and never rules.</p>
  <p>Roll two dice from 0 to 3. The attacker takes the higher roll unless the Alliance defends. Each side deals up to its warrior count in hits. Remove warriors first. A defenseless target takes an extra hit. Ambushes and battle effects trigger automatically.</p>
@@ -1066,8 +1125,10 @@ function marker(b, i) {
       const tile = ruin
         ? img('ruinToken', 'ruins', 'Ruin')
         : t
-          ? img('mini-' + t, 'model', title(t)) +
-            img(art + 'Token', 'seal', title(t))
+          ? flatPieces()
+            ? img(art + 'Token', 'flatBuilding', title(t))
+            : img('mini-' + t, 'model', title(t)) +
+              img(art + 'Token', 'seal', title(t))
           : ''
       const ordinal = buildings
         .slice(0, index + 1)
@@ -1081,7 +1142,7 @@ function marker(b, i) {
       .filter((t) => !isBuilding(t))
       .map((t) =>
         img(
-          t === 'keep' ? 'mini-keep' : token(b, t) + 'Token',
+          t === 'keep' && !flatPieces() ? 'mini-keep' : token(b, t) + 'Token',
           'token ' + t,
           t,
         ),
@@ -1119,7 +1180,7 @@ function marker(b, i) {
       if (!n) return ''
       const label = factions[f] + (vagabond(f) ? '' : ' × ' + n)
       const content =
-        img('mini-' + f, 'figure', short[f]) +
+        img((flatPieces() ? 'head' : 'mini-') + f, 'figure', short[f]) +
         (vagabond(f) ? '' : '<b>' + n + '</b>')
       const attr = `data-at="${i}" data-piece="${f}" title="${label}" aria-label="${label}"`
       return btn(
@@ -1236,7 +1297,7 @@ function controls() {
 function save() {
   saved = write(key, g)
 }
-function board(before) {
+function board(before, previousBurrow) {
   clearZoom()
   screen = 'board'
   clearTimeout(timer)
@@ -1272,7 +1333,7 @@ function board(before) {
  <header><div class="round">Round ${g.round}<br>${img('vp', 'suit')}${g.goal} VP</div>
  ${seats.map((p) => btn('faction-' + p, head(p) + '<span>' + short[p] + '</span> ' + players[p].vp, 'score f' + p + (p === f ? ' current' : ''), 'aria-label="' + factions[p] + ' ' + players[p].vp + ' points"')).join('')}
  <div class="tools">${icon('log', 'log', 'Game log')}${icon('rules', 'book', 'How to play')}${icon('settings', 'gear', 'Settings')}</div></header>
- <div class="table"><div class="map ${g.map}">${overlays()}${g.board.map(marker).join('')}</div></div>
+ <div class="table"><div class="map ${g.map} ${flatPieces() ? 'flat' : 'miniatures'}">${overlays()}${g.board.map(marker).join('')}</div></div>
  <aside class="f${f}"><button data-id="faction-${f}" class="turn">${head(f)}${img(stage === 'Birdsong' ? 'dawn' : stage === 'Evening' ? 'dusk' : 'day')}<div><h3>${factions[f]}</h3>${stage} · Round ${g.round}</div></button>
  <div class="status" aria-live="polite"><strong>${status()}</strong><div>${resources()}</div></div>
  <div class="choices">${controls()}</div>
@@ -1292,18 +1353,19 @@ function board(before) {
     map.querySelector('.terrainSource'),
     g.closed,
   )
-  animatePieces(map, before, g.board)
+  animatePieces(map, before, g.board, previousBurrow > g.burrow)
   if (!human(g) && !popup.open)
     timer = setTimeout(computer, prefs.fast ? 190 : 780)
 }
 function computer() {
   if (screen !== 'board' || human(g) || popup.open || g.winner !== null) return
+  const previousBurrow = g.burrow
   const prior = prefs.fast ? null : structuredClone(g.board)
   play(g, ...choose(g))
   save()
   if (human(g)) sound('ui-turnbanner')
   else if (g.battle && !prefs.fast) sound('ui-battle-diceroll1')
-  board(prior)
+  board(prior, previousBurrow)
 }
 function perform(a, n) {
   const before = structuredClone(g)
@@ -1344,7 +1406,7 @@ function perform(a, n) {
   } else history = []
   filter = {}
   save()
-  board(before.board)
+  board(before.board, before.burrow)
   if (g.winner !== null) return
   if (g.battle) {
     const { f, d, dice, a, r, i } = g.battle
@@ -1632,6 +1694,14 @@ function click(id) {
       g.pass = false
       board()
       break
+    case 'burrow':
+      inspectBurrow()
+      break
+    case 'deploy':
+      popup.close()
+      filter = { kind: 'Deploy' }
+      board()
+      break
     case 'stock':
       supply()
       break
@@ -1783,6 +1853,12 @@ document.addEventListener('input', (e) => {
 })
 document.addEventListener('change', (e) => {
   const { id, value } = e.target
+  if (e.target.name === 'pieces') {
+    prefs.pieces = value
+    write('root.settings', prefs)
+    if (screen === 'board') board()
+    return
+  }
   if (id.startsWith('botlevel-')) {
     config.bots[id.split('-')[1]].level = value
     return
