@@ -99,3 +99,42 @@ test('hireling attacks record casualties on both sides', () => {
     { f: 1, lost: { warrior: 1 } },
   ])
 })
+
+test('Warlord replaces exactly one lost warrior only when the clearing is emptied', () => {
+  for (const n of [1, 3, 4]) {
+    const g = arena(0, 8)
+    g.lord = 1
+    g.board[1].w[8] = n
+    fight(g, 1, 8)
+    const losses = g.log[0].battle.sides[1].lost
+    assert.equal(losses.warlord || 0, n <= 3 ? 1 : 0)
+    assert.equal((losses.warrior || 0) + (losses.warlord || 0), Math.min(n, 3))
+    assert.equal(g.lord, n <= 3 ? null : 1)
+    assert.deepEqual(g.battle.sides, g.log[0].battle.sides)
+  }
+})
+
+test('wood-only battles retain a target and the same counts on replay', () => {
+  const g = arena(1, 0)
+  g.board[1].wood = 2
+  g.board[1].w[0] = 0
+  // Eyrie can battle through the decree, so resolve the combat directly.
+  fight(g, 1, 0)
+  const saved = JSON.parse(JSON.stringify(g))
+  assert.equal(saved.battle.target, 'wood')
+  assert.deepEqual(saved.battle.sides[1].lost, { wood: 2 })
+  assert.deepEqual(saved.battle.sides, saved.log[0].battle.sides)
+})
+
+test('an ambush without dice reports only the pieces that were actually lost', () => {
+  const g = arena()
+  g.board[1].w[0] = 1
+  g.players[1].hand = ['bird-ambush']
+  fight(g, 1, 1)
+  assert.equal(g.battle.dice, null)
+  assert.deepEqual(g.battle.sides, [
+    { f: 0, lost: { warrior: 1 } },
+    { f: 1, lost: {} },
+  ])
+  assert.deepEqual(g.battle.sides, g.log[0].battle.sides)
+})

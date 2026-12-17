@@ -415,7 +415,10 @@ export function damage(g, i, f, n, by, inBattle = false, side) {
   if (b.shield === f && f !== by) return
   const lost = Math.min(n, b.w[f])
   b.w[f] -= lost
-  removed('warrior', lost)
+  // The last Hundreds warrior in the Warlord's clearing is the Warlord.
+  const lordLost = f === 8 && g.lord === i && lost > 0 && !b.w[8]
+  removed('warrior', lost - Number(lordLost))
+  if (lordLost) removed('warlord')
   if (lost && g.alt && g.seats.some((x) => effect(g, x, 'coffin_makers')))
     g.fallen = (g.fallen || 0) + lost
   if (g.scenario === 'BurrowWarfare' && inBattle && f === 6) g.burrow += lost
@@ -527,7 +530,8 @@ export function fight(g, i, d) {
   const units = [b.w[f], b.w[d]]
   const attacker = { f, lost: {} },
     defender = { f: d, lost: {} }
-  const target = b.p.find((t) => owner[t] === d)
+  const sides = [attacker, defender]
+  const target = d === 0 && b.wood ? 'wood' : b.p.find((t) => owner[t] === d)
   let ambushed = false
   if (
     f === 3 &&
@@ -548,9 +552,20 @@ export function fight(g, i, d) {
     }
   }
   if (!b.w[f] || g.winner !== null) {
-    logBattle(g, i, [attacker, defender], null, null, ambushed)
+    logBattle(g, i, sides, null, null, ambushed)
     if (ambushed)
-      g.battle = { dice: null, f, d, i, a: 0, r: 2, units, target, ambushed }
+      g.battle = {
+        dice: null,
+        f,
+        d,
+        i,
+        a: 0,
+        r: 2,
+        units,
+        target,
+        ambushed,
+        sides,
+      }
     return
   }
   const strength = (p) =>
@@ -634,8 +649,8 @@ export function fight(g, i, d) {
   r += spend(g, d, 'sappers')
   damage(g, i, d, a, f, true, defender)
   damage(g, i, f, r, d, true, attacker)
-  logBattle(g, i, [attacker, defender], dice, [a, r], ambushed)
-  g.battle = { dice, f, d, i, a, r, units, target, ambushed }
+  logBattle(g, i, sides, dice, [a, r], ambushed)
+  g.battle = { dice, f, d, i, a, r, units, target, ambushed, sides }
 }
 export function military(g, add, kind, required = 'bird') {
   const { f, board } = g

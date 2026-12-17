@@ -199,20 +199,20 @@ function animate(stage, models, b, t) {
     })
 }
 
-export function battlePanel(b, map, img) {
+export function battlePanel(b, map, img, lossSummary) {
   const sides = [b.f, b.d]
   return `<div class="arena">
     ${img('arena-' + map, 'ground')}
     <div class="actors">${sides.map((f, i) => (b.units[i] ? img('mini-' + f) : '<span></span>')).join('')}</div>
     <div hidden>${sides.map((f) => img('fighter' + f, 'skin')).join('')}${img('battle-die', 'skin')}</div>
-    ${!b.units[1] ? img(b.target, 'defenseless', 'Defenseless target') : ''}
+    ${!b.units[1] && b.target ? img(b.target, 'defenseless', 'Defenseless target') : ''}
     <div class="dust">${Array.from({ length: 14 }, (_, i) => `<i style="--angle:${i * 137}deg;--size:${60 + (i % 4) * 15}%"></i>`).join('')}</div>
   </div>
   <div class="tally">${sides
     .map((f, i) => {
       const hits = i ? b.r : b.a
       return `<div class="f${f}">${img('head' + f, 'head')} <b>${short[f]}</b><br>
-      ${b.dice ? 'Roll ' + b.dice[i] + ' · ' : ''}${hits} hit${hits === 1 ? '' : 's'} dealt</div>`
+      ${b.dice ? 'Roll ' + b.dice[i] + ' · ' : ''}${hits} hit${hits === 1 ? '' : 's'} dealt${b.sides && lossSummary ? lossSummary(b.sides[i]) : ''}</div>`
     })
     .join('')}</div>`
 }

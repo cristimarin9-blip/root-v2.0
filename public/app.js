@@ -1026,35 +1026,47 @@ function supply() {
     `<div class="inventory">${inventory}</div><h3>Craft now</h3>${crafts.length ? '<div class="offers">' + crafts.map((a) => btn('craftnow-' + options.indexOf(a), card(a.card) + '<span>' + item(a.item) + ' +' + a.vp + ' VP</span>', 'offer')).join('') + '</div>' : '<p>No item cards can be crafted this phase.</p>'}`,
   )
 }
+function battleArt(piece) {
+  return isBuilding(piece) || piece === 'keep'
+    ? 'mini-' + piece
+    : piece + 'Token'
+}
+function lossSummary({ f, hire, lost, damaged, returned }) {
+  const name = hire ? label(hire) : short[f]
+  const pieces = Object.entries(lost)
+    .map(([piece, count]) => {
+      const warrior = piece === 'warrior'
+      const art = warrior
+        ? hire
+          ? hireArt(hire)
+          : (flatPieces() ? 'head' : 'mini-') + f
+        : flatPieces()
+          ? piece + 'Token'
+          : battleArt(piece)
+      const pieceName = warrior ? name + ' warrior' : title(piece)
+      return `<span class="lossPiece" title="${pieceName}">${img(art, '', pieceName)} ×${count}</span>`
+    })
+    .join('')
+  const losses =
+    damaged != null
+      ? `${damaged} item${damaged === 1 ? '' : 's'} damaged`
+      : pieces
+        ? 'Lost ' + pieces
+        : '0 lost'
+  return `<div class="losses">${losses}${returned ? '<small>' + returned + ' returned</small>' : ''}</div>`
+}
 function battleEntry({ turn, f, battle }) {
   const { i, sides, dice, hits, ambushed } = battle
   const rows = sides
-    .map(({ f, hire, lost, damaged, returned }, index) => {
+    .map((side, index) => {
+      const { f, hire } = side
       const name = hire ? label(hire) : short[f]
       const portrait = hire ? img(hireArt(hire), 'head') : head(f)
-      const pieces = Object.entries(lost)
-        .map(([piece, count]) => {
-          const warrior = piece === 'warrior'
-          const art = warrior
-            ? hire
-              ? hireArt(hire)
-              : (flatPieces() ? 'head' : 'mini-') + f
-            : piece + 'Token'
-          const pieceName = warrior ? name + ' warrior' : title(piece)
-          return `<span class="lossPiece" title="${pieceName}">${img(art, '', pieceName)} ×${count}</span>`
-        })
-        .join('')
-      const losses =
-        damaged != null
-          ? `${damaged} item${damaged === 1 ? '' : 's'} damaged`
-          : pieces
-            ? 'Lost ' + pieces
-            : '0 lost'
       const roll = dice
         ? `Roll ${dice[index]} · ${hits[index]} hit${hits[index] === 1 ? '' : 's'} dealt`
         : ''
       return `<div class="lossRow ${hire ? 'hireSide' : 'f' + f}">${portrait}<div><strong>${name}</strong><small>${roll}</small></div>
-      <div class="losses">${losses}${returned ? '<small>' + returned + ' returned</small>' : ''}</div></div>`
+      ${lossSummary(side)}</div>`
     })
     .join('')
   return `<div class="entry battleEntry f${f}">
@@ -1534,17 +1546,15 @@ function perform(a, n) {
 let stopBattle
 function showBattle(auto) {
   const b = { ...g.battle }
-  if (b.target)
-    b.target =
-      isBuilding(b.target) || b.target === 'keep'
-        ? 'mini-' + b.target
-        : b.target + 'Token'
+  if (b.target) b.target = battleArt(b.target)
   modal(
     (b.dice ? 'Battle' : 'Ambush') + ' at ' + sites[b.i],
-    battlePanel(b, g.map, img) +
+    battlePanel(b, g.map, img, lossSummary) +
+      '<div class="combatActions">' +
       (b.ambushed && b.dice ? '<p>Ambush dealt 2 earlier hits.</p>' : '') +
       stripe('close', 'Continue') +
-      btn('replay', 'Replay', 'small'),
+      btn('replay', 'Replay', 'small') +
+      '</div>',
     'combat',
   )
   stopBattle = runBattle(popup, b, sound, auto ? closeModal : null)

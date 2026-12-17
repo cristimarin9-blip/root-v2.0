@@ -14,7 +14,7 @@ Play an unofficial browser adaptation of Root on four woodland maps. Start Solo 
 - Tap the item spaces at the top of the map for stock and current crafting options. Each copy occupies one space on the printed Autumn and Winter tracks. Lake and Mountain use the same two rows along the top edge. Green highlights show what you can craft. A gold star indicates that the Legendary Forge reserves one copy.
 - Hover over a card to enlarge it. On a touchscreen, press and hold to preview, then release. Tap a Riverfolk offer to buy it for the displayed number of warriors.
 - Faint locks mark closed Mountain passes. Spend a card with Clear to remove the lock and reveal the road.
-- The scroll button opens the colour-coded game log. Each new battle lists both sides’ rolls, hits and losses by piece type. Returned warriors and damage to Vagabond items are shown separately. Movement and building animations respect reduced motion settings.
+- The scroll button opens the colour-coded game log. The battle result, replay and game log show each side’s rolls, hits and losses by piece type. Returned warriors and damage to Vagabond items are shown separately. Movement and building animations respect reduced motion settings.
 
 ## Choosing factions
 
