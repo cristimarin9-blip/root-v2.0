@@ -113,8 +113,8 @@ export function factionBoard(g, f, { img, card, item, head, suitImg, tips }) {
       case 1:
         return (
           group(
-            'Decree · ' + leaders[g.leader],
-            lanes(orders, commitments(g)),
+            'Decree · ' + (g.pickLeader ? 'Leader pending' : leaders[g.leader]),
+            lanes(orders, g.pickLeader ? [] : commitments(g)),
             'wide',
           ) +
           group(

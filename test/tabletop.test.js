@@ -132,3 +132,41 @@ test('every map has room for the supply and the Duchy Burrow in both views', () 
     assert.ok(Math.abs(a - x) > 150 || Math.abs(b - y) > 69, map)
   }
 })
+
+test('all six Mountain locks sit between their endpoints', async () => {
+  const { passCenter } = await import('../public/tabletop.js')
+  const { coords, closed } = maps.mountain
+  const pins = closed.map(passCenter)
+  assert.equal(new Set(pins.map(String)).size, 6)
+  pins.forEach(([x, y], n) => {
+    const [a, b] = closed[n].map((i) => coords[i])
+    assert.ok(
+      Math.hypot(x - (a[0] + b[0]) * 4.5, y - (a[1] + b[1]) * 3.25) < 36,
+    )
+  })
+  asset('pass-lock')
+})
+
+test('combat meshes have complete triangles and animation samples', async () => {
+  async function check(id, frames) {
+    const { default: data } = await import('../public/' + id + '.js')
+    const bytes = Buffer.from(data, 'base64')
+    const vertices = bytes.readUInt16LE(0),
+      indices = bytes.readUInt16LE(2)
+    assert.equal(indices % 3, 0)
+    assert.equal(
+      bytes.length,
+      4 + indices * 2 + vertices * (4 + 6 * frames),
+      id,
+    )
+    for (let i = 0; i < indices; i++)
+      assert.ok(bytes.readUInt16LE(4 + 2 * i) < vertices, id)
+  }
+  for (let i = 0; i <= 10; i++) {
+    asset('fighter' + i)
+    await check('fighter' + i, 24)
+  }
+  await check('die', 4)
+  asset('battle-die')
+  for (const map of Object.keys(maps)) asset('arena-' + map)
+})

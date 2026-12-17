@@ -485,6 +485,9 @@ export function spend(g, f, t) {
 export function fight(g, i, d) {
   const f = g.f,
     b = g.board[i]
+  const units = [b.w[f], b.w[d]]
+  const target = b.p.find((t) => owner[t] === d)
+  let ambushed = false
   if (
     f === 3 &&
     (g.scenario === 'Marksman' || g.bots?.[3]?.traits.includes('Marksman'))
@@ -499,11 +502,16 @@ export function fight(g, i, d) {
       drop(g, hand(g), ambush(f))
       log(g, 'Ambush foiled.')
     } else {
+      ambushed = true
       damage(g, i, f, 2, d)
       log(g, 'Ambush deals two hits.')
     }
   }
-  if (!b.w[f] || g.winner !== null) return
+  if (!b.w[f] || g.winner !== null) {
+    if (ambushed)
+      g.battle = { dice: null, f, d, i, a: 0, r: 2, units, target, ambushed }
+    return
+  }
   const strength = (p) =>
     vagabond(p)
       ? Math.max(
@@ -599,7 +607,7 @@ export function fight(g, i, d) {
   )
   damage(g, i, d, a, f, true)
   damage(g, i, f, r, d, true)
-  g.battle = { dice, f, d, i, a, r }
+  g.battle = { dice, f, d, i, a, r, units, target, ambushed }
 }
 export function military(g, add, kind, required = 'bird') {
   const { f, board } = g

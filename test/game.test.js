@@ -54,7 +54,7 @@ test('one recruitment and a two-move march', () => {
   assert.equal(g.board[4].w[0], 2)
 })
 test('decree follows order, enters turmoil and rotates leaders', () => {
-  const g = start()
+  const g = start({ leader: 0 })
   take(g, 'End')
   g.players[1].hand = ['fox-anvil']
   g.players[1].vp = 4
@@ -221,7 +221,7 @@ test('Hundreds gain items in the hoard and raze ruins at dawn', () => {
   take(g, 'Mood', { mood: 'Jubilant' })
   take(g, 'Craft', { item: 'hammer' })
   assert.deepEqual(g.hoard, ['hammer'])
-  assert.equal(g.players[8].vp, 0)
+  assert.equal(g.players[8].vp, 2)
   take(g, 'Advance', { i: 7, j: 3 }, 4)
   take(g, 'Move', { i: 3, j: 11 }, 3)
   take(g, 'Incite', { i: 11 })
@@ -293,4 +293,88 @@ test('every pairing and 100 six-player games finish with cards and warriors acco
   for (let i = 0; i < 100; i++)
     simulate([4, 5, 6, 7, 8, 9].map((x) => (x + i) % 10))
   assert.ok(wins.every((n) => n > 0))
+})
+
+test('item cards grant the printed VP and supply item for all Eyrie leaders', () => {
+  const faces = [
+    [
+      'bag',
+      1,
+      'bird-birdy_bindle fox-gently_used_knapsack mouse-mouse_in_a_sack rabbit-smugglers_trail',
+    ],
+    [
+      'boot',
+      1,
+      'bird-woodland_runners rabbit-a_visit_to_friends fox-travel_gear mouse-travel_gear',
+    ],
+    ['crossbow', 1, 'bird-crossbow mouse-crossbow'],
+    ['sword', 2, 'bird-arms_trader fox-foxfolk_steel mouse-sword'],
+    ['tea', 2, 'fox-root_tea mouse-root_tea rabbit-root_tea'],
+    ['hammer', 2, 'fox-anvil'],
+    ['coin', 3, 'mouse-investments fox-protection_racket rabbit-bake_sale'],
+  ]
+  for (const [item, vp, names] of faces)
+    for (const card of names.split(' ')) {
+      for (let leader = 0; leader < 4; leader++) {
+        const g = start({ seats: [1, 0], leader, seed: 1 })
+        g.stage = 'Daylight'
+        g.players[1].hand = [card]
+        g.board[0].p = ['roost']
+        g.board[0].city = g.board[2].city = true
+        const a = actions(g).find((a) => a.kind === 'Craft')
+        assert.equal(a?.vp, vp, card)
+        assert.equal(a.item, item, card)
+        play(g, a)
+        assert.equal(g.players[1].vp, vp, card)
+        assert.deepEqual(g.players[1].items, [item])
+      }
+    }
+})
+
+test('Clockwork orders score the printed item value', () => {
+  const g = start({
+    seats: [0, 1],
+    seed: 1,
+    bots: { 1: { level: 'Medium', traits: [] } },
+  })
+  g.deck = ['rabbit-bake_sale', 'rabbit-bake_sale']
+  take(g, 'End')
+  assert.equal(g.players[1].vp, 3)
+  assert.deepEqual(g.players[1].items, ['coin'])
+})
+
+test('only the Eyrie player gets the opening choice and remains in Birdsong', () => {
+  const g = start({ seats: [0, 1], humans: [0, 1] })
+  assert.ok(!actions(g).some((a) => a.kind === 'Leader'))
+  take(g, 'End')
+  assert.ok(g.pass)
+  assert.deepEqual(
+    actions(g).map((a) => a.leader),
+    [0, 1, 2, 3],
+  )
+  take(g, 'Leader', { leader: 2 })
+  assert.equal(g.leader, 2)
+  assert.equal(g.f, 1)
+  assert.equal(g.stage, 'Birdsong')
+  assert.ok(actions(g).some((a) => a.kind === 'Decree'))
+  const picks = new Set()
+  for (let seed = 1; seed <= 40; seed++) {
+    const ai = start({ seed })
+    assert.ok(!ai.pickLeader)
+    picks.add(ai.leader)
+    assert.equal(ai.leader, start({ seed }).leader)
+  }
+  assert.ok(picks.size > 1)
+})
+
+test('battle display keeps starting unit counts even if ambush prevents dice', () => {
+  const g = start({ seed: 100 })
+  g.board[0].w[1] = 3
+  g.players[0].hand = []
+  g.players[1].hand = ['bird-ambush']
+  take(g, 'Battle', { i: 0, d: 1 })
+  assert.equal(g.battle.dice, null)
+  assert.equal(g.battle.r, 2)
+  assert.deepEqual(g.battle.units, [1, 3])
+  assert.equal(g.board[0].w[0], 0)
 })

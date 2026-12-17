@@ -1,19 +1,23 @@
 # Root v2.0
 
-Play an unofficial browser adaptation of Root on four woodland maps. Start Solo Play against computer opponents or Pass & Play on one device. Choose two to six distinct factions in any order, an Eyrie leader when applicable, and a 15 or 30 point target. Games save automatically to the current browser and origin.
+Play an unofficial browser adaptation of Root on four woodland maps. Start Solo Play against computer opponents or Pass & Play on one device. Choose two to six distinct factions in any order and a 15 or 30 point target. Games save automatically to the current browser and origin.
 
 ## Playing on the map
 
+- Pinch, scroll or tap **+** and **−** to zoom up to 4×. Drag to pan and tap the percentage to fit the map. With the map focused, use **+**, **−**, the arrow keys and **0**.
+- Crafting awards the VP printed on the item card for all factions, including the Eyrie, Hundreds and Clockwork. The Hundreds also keep the crafted item in their hoard. Bonus effects still score separately.
+- Battles show up to three warriors per side in WebGL 2. Replay uses the same dice and hits. Continue skips the animation. Fast computer turns skip computer battle scenes. Reduced motion and browsers without WebGL 2 use a static result.
 - Tap a warrior, score or active character portrait to see the faction’s tracks, items and powers. When choosing an action, tap the clearing to set its origin or destination.
 - Choose **Settings → Map pieces** to switch between 3D miniatures and 2D tokens. The choice stays in this browser across matches. Both views use the same slots and save.
 - When the Underground Duchy is playing, its Burrow shows the current number of warriors, including zero. Tap it to inspect connected tunnels or deploy when that action is available.
 - Tap the item spaces at the top of the map for stock and current crafting options. Each copy occupies one space on the printed Autumn and Winter tracks. Lake and Mountain use the same two rows along the top edge. Green highlights show what you can craft. A gold star indicates that the Legendary Forge reserves one copy.
 - Hover over a card to enlarge it. On a touchscreen, press and hold to preview, then release. Tap a Riverfolk offer to buy it for the displayed number of warriors.
-- Use Clear on Mountain to open a hidden pass. The route appears when the card is spent.
+- Faint locks mark closed Mountain passes. Spend a card with Clear to remove the lock and reveal the road.
 - The scroll button opens the colour-coded game log. Movement and building animations respect reduced motion settings.
 
 ## Choosing factions
 
+Computer-controlled Eyrie pick a starting leader from their opening hand and nearby targets. If you play the Eyrie, choose your own leader at the start of your first turn.
 Set the number of seats, select a seat at the top, then choose its faction from the gallery. Selecting a faction already in play swaps the two seats. In Solo Play you control the first seat. In Pass & Play you can switch seats to computer control as long as two people remain. Open How to Play for faction rules and tap a score to inspect a faction during a match.
 
 The four original factions are the Marquise de Cat, Eyrie Dynasties, Woodland Alliance and Vagabond. All six additional factions support both human and computer turns.
@@ -60,13 +64,13 @@ Run `npm start` with Python 3 installed, then visit [the game](http://localhost:
 
 ## Scope
 
-The uploaded Unity Android build contained native libraries and assets. This project runs a separate JavaScript rules engine.
+The uploaded Unity Android build contained native libraries and assets. This project runs a separate JavaScript rules engine. Its browser battle scene uses the supplied meshes, baked animation samples, textures, dice and sounds with custom timing and effects.
 
 The browser game uses a 2D board with animated pieces rendered from the supplied 3D models. Starting clearings are fixed, including after a draft. Faction boards show the state tracked by the browser rules. Vagabond damage is tracked as a total, so individual items are not marked damaged. It adapts the app’s playmat art, routes and rules for browser play. It simplifies card lists and costs, quest item requirements, crafting and battle timing, service payments, minister abilities, warlord advances and retinue timing. Relic caches sit at clearing edges. The game resolves some card choices, casualties, hireling movement and attacks automatically. Landmark locations are assigned during setup. The Ferry uses a separate once-per-turn action.
 
 The Clockwork opponents use order cards to prioritize legal actions in this engine. Challenges adapt the supplied objectives, with simplified setups, opponent behavior and difficulty modifiers. Simulations check game completion and state integrity. They do not establish balance or verify every human victory path.
 
-Games, challenge progress and preferences stay in the current browser. Online accounts, network matches, leaderboards, store services, the native tutorial sequence, 3D scenes and Android modifications are outside this build.
+Games, challenge progress and preferences stay in the current browser. Online accounts, network matches, leaderboards, store services, the native tutorial sequence and Android modifications are outside this build.
 
 ## Credits
 

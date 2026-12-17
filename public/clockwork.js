@@ -1,3 +1,4 @@
+import { printedVP } from './deck.js'
 import {
   draw,
   drop,
@@ -59,7 +60,7 @@ export function clockBegin(g, items) {
   ) {
     g.stock[item]--
     g.players[f].items.push(item)
-    score(g, f, 1)
+    score(g, f, printedVP[item])
   }
   if (bot.level === 'Nightmare') draw(g, hand(g))
 }

@@ -49,3 +49,32 @@ export const deck = [
   ['mouse-codebreakers', ['mouse']],
   ['mouse-favor_of_the_mice', ['mouse', 'mouse', 'mouse']],
 ]
+
+// Item faces with the same icon have the same printed reward across suits.
+export const items = {
+  birdy_bindle: 'bag',
+  gently_used_knapsack: 'bag',
+  mouse_in_a_sack: 'bag',
+  woodland_runners: 'boot',
+  a_visit_to_friends: 'boot',
+  travel_gear: 'boot',
+  arms_trader: 'sword',
+  foxfolk_steel: 'sword',
+  sword: 'sword',
+  crossbow: 'crossbow',
+  root_tea: 'tea',
+  anvil: 'hammer',
+  investments: 'coin',
+  protection_racket: 'coin',
+  bake_sale: 'coin',
+  smugglers_trail: 'bag',
+}
+export const printedVP = {
+  bag: 1,
+  boot: 1,
+  sword: 2,
+  crossbow: 1,
+  tea: 2,
+  hammer: 2,
+  coin: 3,
+}

@@ -57,7 +57,7 @@ import {
   playHire,
   travel,
 } from './hirelings.js'
-import { deck } from './deck.js'
+import { deck, items, printedVP } from './deck.js'
 import {
   setupExpansion,
   beginExpansion,
@@ -77,39 +77,25 @@ export const rewards = [
   [0, 2, 2, 3, 4, 5],
   [0, 1, 2, 3, 3, 4],
 ]
-const items = {
-  birdy_bindle: 'bag',
-  gently_used_knapsack: 'bag',
-  mouse_in_a_sack: 'bag',
-  woodland_runners: 'boot',
-  a_visit_to_friends: 'boot',
-  travel_gear: 'boot',
-  arms_trader: 'sword',
-  foxfolk_steel: 'sword',
-  sword: 'sword',
-  crossbow: 'crossbow',
-  root_tea: 'tea',
-  anvil: 'hammer',
-  investments: 'coin',
-  protection_racket: 'coin',
-  bake_sale: 'coin',
-  smugglers_trail: 'coin',
+function openingLeader(g) {
+  const roost = g.board.findIndex((b) => b.p.includes('roost'))
+  const opening = g.players[1].hand
+  const move = opening.some((card) => matches(g, roost, card))
+  const enemies = g.links[roost].filter((i) =>
+    g.seats.some((f) => f !== 1 && has(g.board[i], f)),
+  )
+  // Avoid a mandatory battle without a target or the ability to reach one.
+  if (move && enemies.length) return 2
+  if (enemies.some((i) => opening.some((card) => matches(g, i, card)))) return 1
+  return opening.some((card) => items[type(card)]) ? 3 : 0
 }
-const values = {
-  bag: 1,
-  boot: 1,
-  sword: 2,
-  crossbow: 1,
-  tea: 2,
-  hammer: 2,
-  coin: 3,
-}
+
 export function start({
   seats = [0, 1, 2, 3],
   humans = [seats[0]],
   goal = 30,
   seed = Date.now(),
-  leader = 0,
+  leader,
   ...config
 } = {}) {
   if (
@@ -157,7 +143,7 @@ export function start({
       effects: [],
       items: [],
     })),
-    leader,
+    leader: leader ?? 0,
     decree: [],
     retired: [],
     support: [],
@@ -197,6 +183,17 @@ export function start({
   setupExpansion(g)
   setupHires(g, config)
   setupExtra(g, items)
+  if (seats.includes(1) && leader == null) {
+    if (g.players[1].human) g.pickLeader = true
+    else {
+      g.leader = openingLeader(g)
+      log(
+        g,
+        'Eyrie choose ' + leaders[g.leader] + ' as their starting leader.',
+        1,
+      )
+    }
+  }
   begin(g)
   return g
 }
@@ -374,8 +371,7 @@ function craftActions(g, add) {
       use.push(...pool.splice(idx, 1))
     }
     if (use.length === cost.length) {
-      const vp =
-        item && f !== 8 ? (f === 1 && g.leader !== 3 ? 1 : values[item]) : 0
+      const vp = item ? printedVP[item] : 0
       add(
         'Craft',
         cardName(card) + (vp ? ' · +' + vp + ' VP' : ''),
@@ -416,6 +412,10 @@ export function actions(g) {
       list.push({ kind, label, ...data, weight })
   const { f, board, left, stage } = g,
     h = hand(g)
+  if (f === 1 && g.pickLeader) {
+    leaders.forEach((name, leader) => add('Leader', name, { leader }, 1))
+    return list
+  }
   const end = () => add('End', 'End turn', {}, 0.5)
   if (stage === 'Daylight') {
     if (
@@ -810,6 +810,10 @@ function resolve(g, a, n) {
   }
   if (kind === 'Leader') {
     g.leader = a.leader
+    if (g.pickLeader) {
+      delete g.pickLeader
+      return
+    }
     return finish(g)
   }
   if (kind === 'Extra') {

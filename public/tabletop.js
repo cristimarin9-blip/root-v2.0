@@ -128,8 +128,8 @@ export function layout(map, [x, y], i, size, tree) {
   const slots =
     plots[map]?.[i].map((pair) => pair.slice()) ??
     Array.from({ length: size }, (_, n) => [
-      cx + 40 * (n - (size - 1) / 2),
-      cy + 23,
+      cx + 34 * (n - (size - 1) / 2),
+      cy + 18,
     ])
   if (tree) {
     // Choose the least crowded edge for the extra Elder Treetop space.
@@ -147,7 +147,7 @@ export function layout(map, [x, y], i, size, tree) {
       )
     slots.push(candidates.sort((a, b) => room(b) - room(a))[0])
   }
-  return { slots, camp: camps[map]?.[i] ?? [cx, cy - 19] }
+  return { slots, camp: camps[map]?.[i] ?? [cx, cy - 18] }
 }
 export const place = ([x, y]) => 'left:' + x / 9 + '%;top:' + y / 6.5 + '%'
 
@@ -220,6 +220,12 @@ const passes = {
     [566, 545],
   ],
 }
+export function passCenter(pair) {
+  const outline = passes[pair.join('-')]
+  return [0, 1].map(
+    (axis) => outline.reduce((sum, p) => sum + p[axis], 0) / outline.length,
+  )
+}
 let cached
 export function mountain(canvas, source, closed) {
   if (!canvas) return
@@ -279,7 +285,7 @@ export function mountain(canvas, source, closed) {
 }
 
 // Only animate committed changes. Repainting a filter, modal or saved game is static.
-export function animatePieces(map, before, after, fromBurrow) {
+export function animatePieces(map, before, after, fromBurrow, scale = 1) {
   if (!map || !before || matchMedia('(prefers-reduced-motion: reduce)').matches)
     return
   const origin = new Map()
@@ -314,7 +320,7 @@ export function animatePieces(map, before, after, fromBurrow) {
       const t = i / 16
       const y = dy * (1 - t) - jump * (start ? 4 * t * (1 - t) : 1 - t * t)
       return {
-        translate: dx * (1 - t) + 'px ' + y + 'px',
+        translate: (dx * (1 - t)) / scale + 'px ' + y / scale + 'px',
         opacity: start ? 1 : Math.min(1, t * 3),
         zIndex: 6,
       }

@@ -1,7 +1,10 @@
+import { battlePanel, runBattle } from './combat.js'
+import { fitMap, mapZoom } from './map-zoom.js'
 import {
   layout,
   place,
   mountain,
+  passCenter,
   animatePieces,
   mapFeatures,
   itemSpaces,
@@ -104,6 +107,7 @@ function sound(name) {
   const fx = new Audio('audio/' + name + '.mp3')
   fx.volume = prefs.sound / 100
   fx.play().catch(() => {})
+  return fx
 }
 function track() {
   const name =
@@ -257,7 +261,7 @@ function drawDraft() {
 function botPanel() {
   const cpu = config.seats.filter((f) => f < 4 && !config.humans.includes(f))
   return (
-    '<p>Clockwork opponents reveal an order card each turn. They prioritize its suit and craft available order items for one point.</p>' +
+    '<p>Clockwork opponents reveal an order card each turn. They prioritize its suit and craft available order items for their printed points.</p>' +
     (!cpu.length
       ? '<p>Assign a computer to a base faction to enable its bot.</p>'
       : '') +
@@ -644,7 +648,14 @@ function overlays() {
     `<i class="pathpin" style="left:${(coords[i][0] + coords[j][0]) / 2}%;top:${(coords[i][1] + coords[j][1]) / 2}%">${img(art, '', name)}</i>`
   return (
     (g.map === 'mountain'
-      ? img('mountain', 'terrainSource') + '<canvas class="terrain"></canvas>'
+      ? img('mountain', 'terrainSource') +
+        '<canvas class="terrain"></canvas>' +
+        g.closed
+          .map(
+            (pair) =>
+              `<span class="passLock" style="${place(passCenter(pair))}">${img('pass-lock', '', 'Blocked mountain pass')}</span>`,
+          )
+          .join('')
       : '') +
     g.hirelings
       .flatMap((h) =>
@@ -672,7 +683,7 @@ function setup() {
   config.hires = config.hires.filter(
     (x) => x === -1 || x >= 10 || !config.seats.includes(x),
   )
-  const { seats, humans, leader } = config
+  const { seats, humans } = config
   const selected = seats[seatIndex]
   const role = (i) =>
     humans.includes(seats[i])
@@ -699,7 +710,6 @@ function setup() {
  ${optionsBar()}<div class="picktip">${tips[selected]}</div>
  <div class="setup-controls">
  <label>Seats <select id="seats">${[2, 3, 4, 5, 6].map((n) => `<option ${seats.length === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
- ${seats.includes(1) ? `<label>Eyrie leader <select id="leader">${leaders.map((l, i) => `<option value="${i}" ${leader === i ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
  <label>Victory <select id="goal">${[15, 30].map((n) => `<option value="${n}" ${config.goal === n ? 'selected' : ''}>${n} VP</option>`).join('')}</select></label>
  ${stripe('start', config.draft ? 'Start Draft' : 'Start Game')}</div></section>`
 }
@@ -750,12 +760,12 @@ function rules() {
  <p>Reach ${screen === 'board' ? g.goal : 30} victory points first. Each faction scores differently. Removing rival buildings or tokens earns one point each. You can also craft items to score.</p>
  <p>Select a clearing to see its pieces and actions, or choose an action to highlight your options. Tap a card to see how to use it. The scroll shows recent turns.</p>
  <h3>Maps, hirelings and challenges</h3>
- <p>Use Map &amp; extras in the lineup to choose a map, additional landmarks, three hirelings, a card deck and a Vagabond character. In Solo Play, open Challenges for preset games. Tap a warrior or score to inspect its faction board. Select an action to target a clearing instead. Hold a card to enlarge it on a touchscreen, or hover with a mouse. Tap the item spaces for crafting options. Tap the Burrow to check warriors and tunnels. Switch between 3D miniatures and 2D tokens in Settings. Tap the map name during play to read active rules, see quest cards and check remaining control turns.</p>
+ <p>Use Map &amp; extras in the lineup to choose a map, additional landmarks, three hirelings, a card deck and a Vagabond character. In Solo Play, open Challenges for preset games. Tap a warrior or score to inspect its faction board. Select an action to target a clearing instead. Hold a card to enlarge it on a touchscreen, or hover with a mouse. Tap the item spaces for crafting options. Tap the Burrow to check warriors and tunnels. Pinch or scroll to zoom, drag to pan and tap the percentage to fit the map. Switch between 3D miniatures and 2D tokens in Settings. Tap the map name during play to read active rules, see quest cards and check remaining control turns.</p>
  <h3>Move &amp; battle</h3>
  <p>Move any number of your warriors along one path. You must rule either end. Count warriors and buildings to decide who rules. The Eyrie win ties. A garden gives the Cult rule. Corvids and the warlord move freely. The Vagabond moves freely and never rules.</p>
  <p>Roll two dice from 0 to 3. The attacker takes the higher roll unless the Alliance defends. Each side deals up to its warrior count in hits. Remove warriors first. A defenseless target takes an extra hit. Ambushes and battle effects trigger automatically.</p>
  <h3>Cards &amp; crafting</h3>
- <p>Bird cards are wild. Craft during Daylight with workshops, roosts, sympathy, hammers, trade posts, Outcast gardens, markets, citadels, plots, strongholds or waystations in the indicated suits. A crafting piece can be used once per turn. End your turn to draw. Excess cards above five are discarded automatically.</p>
+ <p>Bird cards are wild. Craft during Daylight with workshops, roosts, sympathy, hammers, trade posts, Outcast gardens, markets, citadels, plots, strongholds or waystations in the indicated suits. Every faction earns the VP printed on crafted items. A crafting piece can be used once per turn. End your turn to draw. Excess cards above five are discarded automatically.</p>
  ${tips
    .map(
      (t, i) =>
@@ -778,7 +788,7 @@ const factionRules = [
   'The most discarded suit is the Outcast. If it stays the same it becomes hated, reducing conspiracy costs by one. Use acolytes there to convert warriors, sanctify rival buildings or crusade. Lost defenders become acolytes. In Daylight reveal a matching card to recruit or build a garden where you rule. Gardens always rule. Discard to score once per suit with at least two gardens. Reveal a bird to sacrifice.',
   'Move through tunnels and deploy warriors from the Burrow. Citadels add recruits, markets add draws. Spend two actions, then use each minister once. Sway one minister by revealing two to four cards matching separate occupied clearings. Bird cards are discarded. Losing a building costs a card and the highest ranked minister.',
   'Flip a plot protected by a warrior to score for all face-up plots. Bomb clears enemies, Extortion steals cards, Snare blocks placement and exit, and removing a Raid recruits nearby. Recruit across one suit by discarding. Take three actions and optionally exert for a fourth instead of drawing. Rivals can expose a plot by guessing it with a matching card. A wrong guess gives you the card.',
-  'Mobs raze rival tokens and buildings at dawn and collect items under ruins. Pick a different mood each turn. Command your army or advance with the warlord. Crafting adds to the hoard instead of scoring. Boots, bags and coins increase command, other items increase prowess. Oppress one, three, four or six uncontested clearings for one to four points.',
+  'Mobs raze rival tokens and buildings at dawn and collect items under ruins. Pick a different mood each turn. Command your army or advance with the warlord. Crafted items score their printed points and enter the hoard. Boots, bags and coins increase command, other items increase prowess. Oppress one, three, four or six uncontested clearings for one to four points.',
   'Replace a warrior with a waystation or decamp to retrieve it. Discard matching cards to recruit in pairs. Each retinue card permits one matching action. Delve from a ruled clearing for a nearby relic. Move it with warriors to a matching station and recover it for points. Completing a set adds two. High-value relics can cost a retinue card. Add new cards each evening. Groups of four or more lose one warrior at dusk.',
 ]
 function extensionInfo(f) {
@@ -1195,13 +1205,20 @@ function marker(b, i) {
         x * 9,
         Math.max(
           75,
-          Math.min(...slots.map((pt) => pt[1])) - (size > 3 ? 65 : 42),
+          Math.min(...slots.map((pt) => pt[1])) - (size > 3 ? 50 : 36),
         ),
       ]
     : camp
   const badgePosition = [
-    Math.max(21, x * 9 - 65),
-    y * 6.5 + (crowded ? 20 : -15),
+    Math.max(
+      19,
+      Math.min(
+        x * 9 - (b.city || size >= 3 ? 66 : 53),
+        center[0] - 35,
+        ...slots.map((pt) => pt[0] - 34),
+      ),
+    ),
+    y * 6.5 + (crowded ? 14 : -13),
   ]
   if (g.map === 'autumn' && i === 4) badgePosition[1] = 84
   if (g.map === 'winter' && i === 5 && crowded) center[0] = 807
@@ -1232,8 +1249,8 @@ function marker(b, i) {
  ${btn('site-' + i, '', 'site', `style="left:${x}%;top:${y}%" title="${sites[i]}" aria-label="${sites[i]} · ${s}"`)}
  ${tag(badgePosition, 'suitmark', badge)}
  ${ground}
- ${tag([Math.min(826, Math.max(74, center[0])), center[1]], 'camp count' + size, warriors)}
- ${tokens ? tag([x * 9, Math.min(y * 6.5 + 58, 603)], 'extras', tokens) : ''}
+ ${tag([Math.min(852, Math.max(48, center[0])), center[1]], 'camp count' + size, warriors)}
+ ${tokens ? tag([x * 9, Math.min(Math.max(y * 6.5 + 43, ...slots.map((pt) => pt[1] + 31)), 605)], 'extras', tokens) : ''}
  </div>`
 }
 function controls() {
@@ -1357,10 +1374,33 @@ function board(before, previousBurrow) {
     return
   }
   if (g.pass) {
+    fitMap()
     app.innerHTML = `<section class="end"><div class="sheet">${img(art[f])}<p>Pass the device to</p><h2>${factions[f]}</h2>${stripe('ready', 'Begin turn')}${btn('home', 'Main Menu', 'small')}</div></section>`
     return
   }
   options = human(g) ? actions(g) : []
+  if (f === 1 && g.pickLeader) {
+    app.innerHTML = `<section class="end"><div class="sheet opening">
+    <h2>${head(1)} Choose your Eyrie leader</h2>
+    <p>Your opening hand</p><div>${hand(g).map(card).join('')}</div>
+    <p>Each leader starts with two loyal viziers.</p>
+    ${options
+      .map(({ label, leader }) =>
+        btn(
+          'opening-' + leader,
+          '<b>' +
+            label +
+            '</b><br>' +
+            commitments({ ...g, leader })
+              .map((c) => c.kind)
+              .join(' + '),
+          'small',
+        ),
+      )
+      .join('')}
+    </div></section>`
+    return
+  }
   app.innerHTML = `<section class="game seats-${seats.length}">
  <header><div class="round">Round ${g.round}<br>${img('vp', 'suit')}${g.goal} VP</div>
  ${seats.map((p) => btn('faction-' + p, head(p) + '<span>' + short[p] + '</span> ' + players[p].vp, 'score f' + p + (p === f ? ' current' : ''), 'aria-label="' + factions[p] + ' ' + players[p].vp + ' points"')).join('')}
@@ -1385,7 +1425,8 @@ function board(before, previousBurrow) {
     map.querySelector('.terrainSource'),
     g.closed,
   )
-  animatePieces(map, before, g.board, previousBurrow > g.burrow)
+  const scale = mapZoom(map)
+  animatePieces(map, before, g.board, previousBurrow > g.burrow, scale)
   if (!human(g) && !popup.open)
     timer = setTimeout(computer, prefs.fast ? 190 : 780)
 }
@@ -1396,8 +1437,8 @@ function computer() {
   play(g, ...choose(g))
   save()
   if (human(g)) sound('ui-turnbanner')
-  else if (g.battle && !prefs.fast) sound('ui-battle-diceroll1')
   board(prior, previousBurrow)
+  if (g.battle && !prefs.fast) showBattle(true)
 }
 function perform(a, n) {
   const before = structuredClone(g)
@@ -1439,15 +1480,9 @@ function perform(a, n) {
   filter = {}
   save()
   board(before.board, before.burrow)
+  if (g.battle) return showBattle(false)
   if (g.winner !== null) return
-  if (g.battle) {
-    const { f, d, dice, a, r, i } = g.battle
-    sound('ui-battle-diceroll1')
-    modal(
-      'Battle at ' + sites[i],
-      `<div class="dice">${[f, d].map((p, j) => `<div>${head(p)}<h3>${short[p]}</h3><b>${dice[j]}</b><p>${j ? r : a} hits dealt</p></div>`).join('')}</div>${stripe('close', 'Continue')}`,
-    )
-  } else if (g.reveal != null) {
+  if (g.reveal != null) {
     modal(
       short[g.reveal] + ' hand',
       g.players[g.reveal].hand.map(card).join(''),
@@ -1457,7 +1492,27 @@ function perform(a, n) {
     save()
   }
 }
+let stopBattle
+function showBattle(auto) {
+  const b = { ...g.battle }
+  if (b.target)
+    b.target =
+      isBuilding(b.target) || b.target === 'keep'
+        ? 'mini-' + b.target
+        : b.target + 'Token'
+  modal(
+    (b.dice ? 'Battle' : 'Ambush') + ' at ' + sites[b.i],
+    battlePanel(b, g.map, img) +
+      (b.ambushed && b.dice ? '<p>Ambush dealt 2 earlier hits.</p>' : '') +
+      stripe('close', 'Continue') +
+      btn('replay', 'Replay', 'small'),
+    'combat',
+  )
+  stopBattle = runBattle(popup, b, sound, auto ? closeModal : null)
+}
 function closeModal() {
+  stopBattle?.()
+  stopBattle = null
   clearZoom()
   popup.close()
   if (screen === 'setup') setup()
@@ -1471,6 +1526,10 @@ function click(id) {
   switch (cmd) {
     case 'home':
       home()
+      break
+    case 'replay':
+      stopBattle?.()
+      showBattle(false)
       break
     case 'close':
       closeModal()
@@ -1508,7 +1567,6 @@ function click(id) {
         seats: [0, 1, 2, 3],
         humans: solo ? [0] : [0, 1, 2, 3],
         goal: 30,
-        leader: 0,
         bots: {},
         map: 'autumn',
         hires: [],
@@ -1716,11 +1774,20 @@ function click(id) {
         return nextDraft()
       }
       popup.close()
+      fitMap()
       g = start(config)
       filter = {}
       history = []
       save()
       board()
+      break
+    case 'opening':
+      if (g.pickLeader && g.f === 1 && human(g)) {
+        play(g, options[v])
+        history = []
+        save()
+        board()
+      }
       break
     case 'ready':
       g.pass = false
@@ -1901,7 +1968,7 @@ document.addEventListener('change', (e) => {
   }
   if (id === 'seats') {
     resizeSeats(Number(value))
-  } else if (id === 'leader' || id === 'goal') config[id] = Number(value)
+  } else if (id === 'goal') config[id] = Number(value)
   else if (id === 'sound') sound('ui-button1')
 })
 home()
