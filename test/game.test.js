@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  available,
   start,
   actions,
   choose,
@@ -128,4 +129,168 @@ test('complete games preserve cards, pieces and scores', () => {
     winners.add(g.winner)
   }
   assert.equal(winners.size, 4)
+})
+
+test('seats support any order, require distinct factions and default to a human first seat', () => {
+  for (const seats of [[9], [4, 4], [0, 1, 2, 3, 4, 5, 6], [9, 10], [2, '4']])
+    assert.throws(() => start({ seats }), /distinct factions/)
+  const g = start({ seats: [4, 5, 6, 7, 8, 9] })
+  assert.equal(g.f, 4)
+  assert.equal(g.players[4].human, true)
+  assert.equal(count(g, 'keep') + count(g, 'roost'), 0)
+  assert.ok(g.board.every((b) => b.w.slice(0, 4).every((n) => n === 0)))
+})
+test('Riverfolk earn payments for services and spend funds on trade posts', () => {
+  const g = start({ seats: [0, 4], seed: 1 })
+  const merch = g.players[4].hand[0]
+  take(g, 'Service', { merch })
+  assert.equal(hand(g).at(-1), merch)
+  assert.equal(g.payments[0], 2)
+  assert.ok(!actions(g).some((a) => a.kind === 'Service'))
+  take(g, 'End')
+  assert.equal(g.payments[0], 0)
+  assert.equal(g.left, 5)
+  take(g, 'Trade')
+  assert.equal(g.funds, 3)
+  assert.equal(count(g, 'post'), 1)
+  assert.equal(g.players[4].vp, 2)
+  take(g, 'Next')
+  take(g, 'Price', { service: 'Card', cost: 3 })
+  take(g, 'End')
+  assert.equal(actions(g).find((a) => a.service === 'Card').cost, 3)
+  take(g, 'End')
+  assert.equal(g.players[4].vp, 3)
+})
+test('Cult converts in the Outcast suit, reveals cards and scores each suit once', () => {
+  const g = start({ seats: [5, 0], seed: 22 })
+  const cult = g.players[5]
+  cult.hand = ['mouse-ambush', 'mouse-codebreakers', 'mouse-root_tea']
+  take(g, 'Convert', { i: 5, d: 0 })
+  assert.equal(g.acolytes, 1)
+  assert.equal(g.board[5].w[0], 0)
+  take(g, 'Next')
+  take(g, 'Garden', { i: 1 })
+  take(g, 'Score')
+  assert.equal(cult.vp, 2)
+  assert.ok(!actions(g).some((a) => a.kind === 'Score'))
+  assert.equal(g.revealed.length, 1)
+  take(g, 'End')
+  assert.equal(g.revealed.length, 0)
+  assert.ok(cult.hand.includes('mouse-ambush'))
+  take(g, 'End')
+  assert.equal(g.outcast, 'mouse')
+  assert.equal(g.hated, false)
+})
+test('Duchy dig deploys the Burrow and ministers grant actions', () => {
+  const g = start({ seats: [6, 0], seed: 12 })
+  g.players[6].hand = ['mouse-ambush', 'fox-anvil', 'rabbit-bake_sale']
+  take(g, 'Dig', { i: 1 })
+  assert.equal(g.burrow, 0)
+  assert.equal(g.board[1].w[6], 4)
+  assert.ok(actions(g).some((a) => a.kind === 'Move' && a.i === 1 && a.j === 3))
+  take(g, 'Next')
+  take(g, 'Sway', { name: 'Marshal' })
+  assert.equal(g.players[6].vp, 1)
+  take(g, 'End')
+  take(g, 'End')
+  take(g, 'Move', { office: 'Marshal' })
+  assert.equal(g.left, 2)
+  assert.ok(!actions(g).some((a) => a.office === 'Marshal'))
+})
+test('Corvid plots stay hidden in the log, take a card on a wrong guess and flip', () => {
+  const g = start({ seats: [7, 0], seed: 1 })
+  g.players[7].hand = ['mouse-ambush']
+  g.players[0].hand = ['mouse-root_tea']
+  take(g, 'Recruit', { s: 'mouse' })
+  take(g, 'Next')
+  take(g, 'Plot', { i: 1, plot: 'snare' })
+  assert.doesNotMatch(g.log[0].text, /snare/i)
+  take(g, 'End')
+  take(g, 'Expose', { i: 1, guess: 'bomb' })
+  assert.ok(g.players[7].hand.includes('mouse-root_tea'))
+  take(g, 'End')
+  take(g, 'Flip', { i: 1 })
+  assert.equal(g.players[7].vp, 1)
+  take(g, 'Next')
+  take(g, 'End')
+  assert.ok(!actions(g).some((a) => a.i === 1 && a.kind === 'Move'))
+})
+test('Hundreds gain items in the hoard and raze ruins at dawn', () => {
+  const g = start({ seats: [8, 0], seed: 3 })
+  g.players[8].hand = ['fox-anvil']
+  take(g, 'Mood', { mood: 'Jubilant' })
+  take(g, 'Craft', { item: 'hammer' })
+  assert.deepEqual(g.hoard, ['hammer'])
+  assert.equal(g.players[8].vp, 0)
+  take(g, 'Advance', { i: 7, j: 3 }, 4)
+  take(g, 'Move', { i: 3, j: 11 }, 3)
+  take(g, 'Incite', { i: 11 })
+  take(g, 'End')
+  take(g, 'End')
+  assert.equal(g.board[11].ruin, null)
+  assert.deepEqual(g.hoard, ['hammer', 'boot'])
+  assert.ok(!actions(g).some((a) => a.mood === 'Jubilant'))
+  take(g, 'Mood', { mood: 'Stubborn' })
+  assert.equal(g.left, 2)
+  assert.equal(g.advances, 2)
+})
+test('Keepers recover a relic with a matching waystation after save and resume', () => {
+  const g = start({ seats: [9, 0], seed: 8 })
+  const { kind, value } = g.board[5].cache
+  take(g, 'Encamp', { i: 5, relic: kind })
+  take(g, 'Next')
+  take(g, 'Delve', { i: 5, m: 5 })
+  const saved = JSON.parse(JSON.stringify(g))
+  take(saved, 'Recover', { i: 5 })
+  assert.equal(saved.players[9].vp, value)
+  assert.equal(saved.board[5].cache, null)
+  assert.equal(saved.board[5].relics.length, 0)
+  assert.equal(saved.left, 1)
+})
+
+test('every pairing and 100 six-player games finish with cards and warriors accounted for', () => {
+  const wins = Array(10).fill(0)
+
+  let seed = 0
+  function simulate(seats) {
+    const g = start({ seats, seed: seed++ })
+    for (
+      let step = 0;
+      step < 1000 && g.winner === null && g.round < 45;
+      step++
+    ) {
+      const [a, n] = choose(g)
+      play(g, a, n)
+      for (const f of seats)
+        if (f !== 3) assert(available(g, f) >= 0, 'supply ' + f)
+      assert(
+        g.board.every((b) => b.w.every((w) => w >= 0)),
+        'negative warrior',
+      )
+      assert(g.left >= 0, 'negative actions')
+      assert.equal(
+        g.deck.length +
+          g.discard.length +
+          g.players.reduce((n, p) => n + p.hand.length + p.effects.length, 0) +
+          g.decree.length +
+          g.support.length +
+          (g.retinue?.length - 3 || 0) +
+          (g.revealed?.length || 0),
+        deck.length,
+        'cards',
+      )
+    }
+    assert.ok(
+      seats.includes(g.winner),
+      'stalled game ' + (seed - 1) + ' with seats ' + seats,
+    )
+    assert.ok(g.players[g.winner].vp >= g.goal)
+    wins[g.winner]++
+  }
+  for (let i = 0; i < 10; i++)
+    for (let j = i + 1; j < 10; j++)
+      for (let n = 0; n < 3; n++) simulate([i, j])
+  for (let i = 0; i < 100; i++)
+    simulate([4, 5, 6, 7, 8, 9].map((x) => (x + i) % 10))
+  assert.ok(wins.every((n) => n > 0))
 })

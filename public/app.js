@@ -1,3 +1,4 @@
+import { oppressed } from './expansions.js'
 import {
   start,
   actions,
@@ -9,7 +10,6 @@ import {
   sites,
   suits,
   coords,
-  links,
   suit,
   cardName,
   title,
@@ -112,33 +112,65 @@ const tips = [
   'Add cards to the Decree and carry out the orders. Score every evening for your roosts.',
   'Spread sympathy with supporters. Revolt to establish bases, then train officers.',
   'Explore ruins, help factions and complete quests. Rest to repair damaged items.',
+  'Sell services and establish trade posts. Keep funds in reserve to earn dividends.',
+  'Reveal cards to recruit and tend gardens. Use acolytes to convert your rivals.',
+  'Dig tunnels, sway ministers and build a network of markets and citadels.',
+  'Hide plots, trick rivals and flip plots to score. Defend your hidden plans.',
+  'Lead the warlord, incite mobs and hoard items. Score for clearings free of rivals.',
+  'Deploy waystations, delve for relics and recover them with your retinue.',
 ]
+let seatIndex = 0
 function setup() {
   screen = 'setup'
   const { seats, humans, leader } = config
+  const selected = seats[seatIndex]
+  const role = (i) =>
+    humans.includes(seats[i])
+      ? solo
+        ? 'You'
+        : 'Player ' + (humans.indexOf(seats[i]) + 1)
+      : 'CPU'
   app.innerHTML = `<section class="setup">
  <div class="setupbar">${btn('home', '‹ Back', 'small')}<h2>${solo ? 'Solo Play' : 'Pass &amp; Play'}</h2>${icon('settings', 'gear', 'Settings')}</div>
- <p>${solo ? 'Choose your faction' : 'Choose a faction to switch between player and computer'}</p>
- <div class="factions">${factions
-   .map((name, f) =>
-     btn(
+ <div class="lineup">${seats.map((f, i) => btn('seat-' + i, head(f) + '<span>' + role(i) + '<small>' + short[f] + '</small></span>', 'seat f' + f + (i === seatIndex ? ' picked' : ''), 'aria-pressed="' + (i === seatIndex) + '"')).join('')}</div>
+ <div class="picknote">Choose a faction for ${role(seatIndex) === 'CPU' ? 'computer ' + (seatIndex + 1) : role(seatIndex) === 'You' ? 'yourself' : role(seatIndex)}${solo ? '' : btn('toggle', humans.includes(selected) ? 'Switch to CPU' : 'Switch to player', 'small')}</div>
+ <div class="gallery">${factions
+   .map((name, f) => {
+     const index = seats.indexOf(f)
+     return btn(
        'pick-' + f,
-       `
- <div class="portrait">${img(art[f])}</div><h3>${name}</h3>
- <div class="role">${img(humans.includes(f) ? 'person' : 'bot')}${humans.includes(f) ? (solo ? 'You' : 'Player ' + (humans.indexOf(f) + 1)) : 'Computer'}</div><p>${tips[f]}</p>`,
-       'faction f' +
-         f +
-         (humans.includes(f) ? ' selected' : '') +
-         (seats.includes(f) ? '' : ' absent'),
-     ),
-   )
+       `<div class="portrait">${img(art[f])}${index === -1 ? '' : '<span>' + role(index) + '</span>'}</div><h3>${name}</h3>`,
+       'candidate f' + f + (f === selected ? ' picked' : ''),
+       'aria-pressed="' + (f === selected) + '" title="' + tips[f] + '"',
+     )
+   })
    .join('')}</div>
+ <div class="picktip">${tips[selected]}</div>
  <div class="setup-controls">
- <label>Factions <select id="seats">${[2, 3, 4].map((n) => `<option ${seats.length === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
- <label>Eyrie leader <select id="leader">${leaders.map((l, i) => `<option value="${i}" ${leader === i ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+ <label>Seats <select id="seats">${[2, 3, 4, 5, 6].map((n) => `<option ${seats.length === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+ ${seats.includes(1) ? `<label>Eyrie leader <select id="leader">${leaders.map((l, i) => `<option value="${i}" ${leader === i ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
  <label>Victory <select id="goal">${[15, 30].map((n) => `<option value="${n}" ${config.goal === n ? 'selected' : ''}>${n} VP</option>`).join('')}</select></label>
- </div>${stripe('start', 'Start Game')}</section>`
+ ${stripe('start', 'Start Game')}</div></section>`
 }
+function resizeSeats(amount) {
+  const { seats, humans } = config
+  const playerSeats = humans
+    .map((f) => seats.indexOf(f))
+    .filter((i) => i < amount)
+  seats.splice(amount)
+  for (let f = 0; seats.length < amount; f++)
+    if (!seats.includes(f)) {
+      if (!solo) playerSeats.push(seats.length)
+      seats.push(f)
+    }
+  if (!solo)
+    for (let i = 0; playerSeats.length < 2; i++)
+      if (!playerSeats.includes(i)) playerSeats.push(i)
+  config.humans = playerSeats.map((i) => seats[i])
+  seatIndex = Math.min(seatIndex, amount - 1)
+  setup()
+}
+
 function settings() {
   modal(
     'Settings',
@@ -156,10 +188,10 @@ function rules() {
  <p>Reach ${screen === 'board' ? g.goal : 30} victory points first. Each faction scores differently. Removing rival buildings or tokens earns one point each. You can also craft items to score.</p>
  <p>Select a clearing to see its pieces and actions, or choose an action to highlight your options. Tap a card to see how to use it. The scroll shows recent turns.</p>
  <h3>Move &amp; battle</h3>
- <p>Move any number of your warriors along one path. You must rule either end. Count warriors and buildings to decide who rules. The Eyrie win ties. The Vagabond moves freely and never rules.</p>
+ <p>Move any number of your warriors along one path. You must rule either end. Count warriors and buildings to decide who rules. The Eyrie win ties. A garden gives the Cult rule. Corvids and the warlord move freely. The Vagabond moves freely and never rules.</p>
  <p>Roll two dice from 0 to 3. The attacker takes the higher roll unless the Alliance defends. Each side deals up to its warrior count in hits. Remove warriors first. A defenseless target takes an extra hit. Ambushes and battle effects trigger automatically.</p>
  <h3>Cards &amp; crafting</h3>
- <p>Bird cards are wild. Craft during Daylight using workshops, roosts, sympathy or hammers in the indicated suits. A crafting piece can be used once per turn. End your turn to draw. Excess cards above five are discarded automatically.</p>
+ <p>Bird cards are wild. Craft during Daylight with workshops, roosts, sympathy, hammers, trade posts, Outcast gardens, markets, citadels, plots, strongholds or waystations in the indicated suits. A crafting piece can be used once per turn. End your turn to draw. Excess cards above five are discarded automatically.</p>
  ${tips
    .map(
      (t, i) =>
@@ -169,7 +201,7 @@ function rules() {
            'Add one or two cards, at most one bird. Recruit, move, battle and build in order, matching the clearing suit. A move matches its origin. An impossible order causes turmoil. Lose a point per bird including viziers and change leaders.',
            'Revolt before spreading. Pay matching supporters. Three enemy warriors increase the spread cost. Mobilize cards for supporters or train officers with base suits. Each officer gives an evening action. Organize replaces a warrior with sympathy.',
            'Slip once for free before acting. Spend actions to travel, explore, aid with matching cards or quest with a matching card and two actions. Quests score for each completed quest of that suit. Damage reduces actions and prevents battle until repaired. Rest ends your turn.',
-         ][i]
+         ][i] || factionRules[i - 4]
        }</p>`,
    )
    .join('')}
@@ -177,6 +209,182 @@ function rules() {
     'guide',
   )
 }
+const factionRules = [
+  'Commit funds to move, fight and draw. Spend one to recruit on the river, or two to build a post in a ruled clearing for two points and a warrior. Each suit has three posts. Set service prices in the evening. Buyers pay with reserve warriors until your next turn. With a post, earn one point per pair of saved funds before collecting payments. No sales bring two funds.',
+  'The most discarded suit is the Outcast. If it stays the same it becomes hated, reducing conspiracy costs by one. Use acolytes there to convert warriors, sanctify rival buildings or crusade. Lost defenders become acolytes. In Daylight reveal a matching card to recruit or build a garden where you rule. Gardens always rule. Discard to score once per suit with at least two gardens. Reveal a bird to sacrifice.',
+  'Move through tunnels and deploy warriors from the Burrow. Citadels add recruits, markets add draws. Spend two actions, then use each minister once. Sway one minister by revealing two to four cards matching separate occupied clearings. Bird cards are discarded. Losing a building costs a card and the highest ranked minister.',
+  'Flip a plot protected by a warrior to score for all face-up plots. Bomb clears enemies, Extortion steals cards, Snare blocks placement and exit, and removing a Raid recruits nearby. Recruit across one suit by discarding. Take three actions and optionally exert for a fourth instead of drawing. Rivals can expose a plot by guessing it with a matching card. A wrong guess gives you the card.',
+  'Mobs raze rival tokens and buildings at dawn and collect items under ruins. Pick a different mood each turn. Command your army or advance with the warlord. Crafting adds to the hoard instead of scoring. Boots, bags and coins increase command, other items increase prowess. Oppress one, three, four or six uncontested clearings for one to four points.',
+  'Replace a warrior with a waystation or decamp to retrieve it. Discard matching cards to recruit in pairs. Each retinue card permits one matching action. Delve from a ruled clearing for a nearby relic. Move it with warriors to a matching station and recover it for points. Completing a set adds two. High-value relics can cost a retinue card. Add new cards each evening. Groups of four or more lose one warrior at dusk.',
+]
+function extensionInfo(f, full = false) {
+  switch (f) {
+    case 4:
+      return (
+        g.funds +
+        ' funds · ' +
+        count(g, 'post') +
+        ' posts' +
+        (full
+          ? '<br>' +
+            Object.entries(g.prices)
+              .map(([k, v]) => k + ' ' + v)
+              .join(' · ') +
+            '<br>' +
+            g.players[4].hand
+              .map((k) => suitImg(suit(k)) + cardName(k))
+              .join(', ') +
+            '<br>Payments due · ' +
+            g.payments.reduce((n, v) => n + v, 0)
+          : '')
+      )
+    case 5:
+      return (
+        (full ? img('outcastToken', 'suit') : '') +
+        suitImg(g.outcast) +
+        (g.hated ? 'Hated' : 'Outcast') +
+        ' · ' +
+        g.acolytes +
+        ' acolytes' +
+        (full
+          ? '<br>' +
+            count(g, 'garden') +
+            ' gardens<br>Lost souls · ' +
+            Object.entries(g.lostSouls)
+              .map(([s, n]) => suitImg(s) + n)
+              .join(' ')
+          : '')
+      )
+    case 6:
+      return (
+        g.burrow +
+        ' in Burrow · ' +
+        g.ministers.length +
+        ' ministers' +
+        (full ? '<br>' + g.ministers.map((m) => m.name).join(', ') : '')
+      )
+    case 7:
+      return (
+        count(g, 'plot') +
+        ' plots · ' +
+        g.board.filter((b) => b.plot?.face).length +
+        ' face up'
+      )
+    case 8:
+      return (
+        (g.mood || 'Choose mood') +
+        ' · ' +
+        g.hoard.length +
+        ' items · ' +
+        oppressed(g) +
+        ' oppressed' +
+        (full
+          ? '<br>Warlord · ' +
+            (sites[g.lord] || 'Defeated') +
+            '<br>' +
+            g.hoard.map(title).join(', ')
+          : '')
+      )
+    case 9:
+      return (
+        g.recovered.reduce((x, y) => x + y, 0) +
+        ' relics · ' +
+        count(g, 'station') +
+        ' stations' +
+        (full
+          ? '<br>' +
+            g.retinue.map((r) => suitImg(suit(r.card)) + r.order).join(' ') +
+            '<br>' +
+            g.recovered
+              .map((n, i) => ['Tablets', 'Figures', 'Jewelry'][i] + ' ' + n)
+              .join(' · ')
+          : '')
+      )
+  }
+}
+function extensionStatus() {
+  const { stage, f, left } = g
+  if (stage === 'Evening')
+    return {
+      4: 'Set prices for your services.',
+      6: g.swayed ? 'Minister swayed' : 'Sway one minister.',
+      9: 'Add cards to the retinue.',
+    }[f]
+  if (stage === 'Birdsong')
+    return {
+      5: 'Conspire in the Outcast suit.',
+      7: 'Flip plots or recruit.',
+      8: 'Choose a new mood.',
+      9: 'Encamp, decamp or recruit.',
+    }[f]
+  if (f === 4) return left + ' funds available'
+  if (f === 5) return hand(g).length + ' cards for rituals'
+  if (f === 8) return left + ' command · ' + g.advances + ' advances'
+  if (f === 9) return left + ' retinue actions'
+  return left + ' action' + (left === 1 ? '' : 's') + ' left'
+}
+function token(b, t) {
+  if (t === 'plot')
+    return b.plot?.face || (g.f === 7 && human(g) ? b.plot?.kind : 'plot')
+  return t
+}
+function specialPieces(b, i) {
+  const names = []
+  if (g.lord === i) names.push('warlord')
+  if (b.cache) names.push(b.cache.kind + ' cache')
+  if (b.station) names.push(b.station + ' waystation')
+  if (b.plot)
+    names.push(
+      b.plot.face ||
+        (g.f === 7 && human(g) ? b.plot.kind + ' (hidden)' : 'hidden plot'),
+    )
+  for (const r of b.relics || []) names.push(r.kind + ' (' + r.value + ')')
+  return names
+}
+const newIcons = {
+  Service: 'servicesToken',
+  Expose: 'Corvid_Flip',
+  Trade: 'Riv_TradingPost',
+  Price: 'fundsToken',
+  Draw: 'Riv_Draw',
+  Garden: 'Liz_Build',
+  Sacrifice: 'Liz_Sacrifice',
+  Score: 'Liz_Score',
+  Convert: 'Liz_Convert',
+  Sanctify: 'Liz_Sanctify',
+  Dig: 'Duchy_Dig',
+  Deploy: 'tunnelToken',
+  Sway: 'swayToken',
+  Minister: 'swayToken',
+  Plot: 'Corvid_Plot',
+  Trick: 'Corvid_Trick',
+  Flip: 'Corvid_Flip',
+  Exert: 'day',
+  Mood: 'warlordToken',
+  Incite: 'mobToken',
+  Advance: 'warlordToken',
+  Encamp: 'stationToken',
+  Decamp: 'stationToken',
+  Delve: 'delveToken',
+  Recover: 'recoverToken',
+  Enlist: 'log',
+}
+function actionArt(k) {
+  if (k === 'Recruit' && g.f >= 4)
+    return [
+      'Riv_Recruit',
+      'Liz_Recruit',
+      'Duchy_Recruit',
+      'Corvid_Recruit',
+      'head8',
+      'head9',
+    ][g.f - 4]
+  if (k === 'Build' && g.f === 8) return 'strongholdToken'
+  if (k === 'Move' && g.f === 5) return 'Liz_CrusadeI'
+  if (k === 'Craft' && g.f === 8) return 'hoardToken'
+  return newIcons[k] || icons[k]
+}
+
 const icons = {
   Move: 'march',
   Slip: 'march',
@@ -233,7 +441,7 @@ function details(f) {
        ' damaged · ' +
        g.quests.join(' / ') +
        ' quests (fox, rabbit, mouse)',
-   ][f]
+   ][f] ?? extensionInfo(f, true)
  }</p><p>Cards in hand · ${p.hand.length}</p>
  <p>Crafted powers · ${p.effects.map(cardName).join(', ') || 'None'}</p>
  <p>Items · ${p.items.map(title).join(', ') || 'None'}</p>`,
@@ -242,6 +450,7 @@ function details(f) {
 function status() {
   const { f, left, stage } = g
   if (!human(g)) return 'Computer is playing…'
+  if (f >= 4) return extensionStatus()
   if (f === 1) {
     if (stage === 'Birdsong')
       return g.added
@@ -282,8 +491,25 @@ const resources = () =>
       ' officers · ' +
       (g.support.map((k) => suitImg(suit(k))).join('') || 'No supporters'),
     g.players[3].items.length + ' items · ' + g.damaged + ' damaged',
-  ][g.f]
+  ][g.f] ?? extensionInfo(g.f)
 const hints = {
+  Trade:
+    'Spend two funds to place one post and one warrior in a ruled clearing.',
+  Service:
+    'Pay with reserve warriors to buy a card, travel by river or hire otters for battles this turn.',
+  Price: 'Set one price per service, from one to four warriors.',
+  Expose:
+    'Guess the plot. A correct guess removes it. A wrong guess gives the Corvids your card.',
+  Garden: 'Reveal a card to build a matching garden in a clearing you rule.',
+  Score: 'Discard a matching card to score the gardens in its suit.',
+  Sway: 'Reveal matching cards from separate clearings with your pieces.',
+  Plot: 'Spend warriors to place a hidden plot. Each additional plot costs one more warrior.',
+  Advance: 'Move the warlord or attack at the warlord’s clearing.',
+  Encamp: 'Replace one warrior with a matching waystation.',
+  Delve: 'Take a relic from this clearing or a neighboring cache.',
+  Recover: 'Return relics at matching waystations for points.',
+  Enlist:
+    'Assign a card to a retinue column. A difficult delve or recovery can cost you the card.',
   Build: 'Choose an open slot in a clearing you rule.',
   Recruit: 'Add one warrior at each recruiter, once per turn.',
   Move: 'Choose a starting clearing, then a destination.',
@@ -306,6 +532,7 @@ const active = () =>
   options.filter(
     (a) =>
       (!filter.kind || a.kind === filter.kind) &&
+      (filter.j == null || a.j === filter.j) &&
       (filter.i == null || a.i === filter.i) &&
       (!filter.card || a.card === filter.card),
   )
@@ -317,7 +544,16 @@ function marker(b, i) {
     active().some((a) => (filter.i != null ? a.j : a.i) === i)
   const pieces =
     b.p
-      .map((t) => img((t === 'base' ? 'base_' + s : t) + 'Token', 'token', t))
+      .map((t) =>
+        img((t === 'base' ? 'base_' + s : token(b, t)) + 'Token', 'token', t),
+      )
+      .join('') +
+    (g.lord === i ? img('warlordToken', 'token', 'Warlord') : '') +
+    (b.cache
+      ? img(b.cache.kind + 'Token', 'token cache', b.cache.kind + ' cache')
+      : '') +
+    (b.relics || [])
+      .map((r) => img(r.kind + 'Token', 'token', r.kind) + r.value)
       .join('') +
     (b.ruin ? img('ruinToken', 'token', 'ruin') : '') +
     (b.wood ? img('woodToken', 'token', 'wood') + b.wood : '')
@@ -337,7 +573,7 @@ function controls() {
     if (filter.i != null) {
       const i = filter.i,
         b = g.board[i]
-      info = `<h3>${suitImg(suits[i])} ${sites[i]}</h3><p>${short[ruler(b)] || 'Nobody'} rule here · ${[...b.p, b.ruin ? 'ruin' : '', b.wood ? b.wood + ' wood' : ''].filter(Boolean).map(title).join(', ') || 'No buildings'}</p>`
+      info = `<h3>${suitImg(suits[i])} ${sites[i]}</h3><p>${short[ruler(b)] || 'Nobody'} rule here · ${[...b.p.filter((t) => !['plot', 'station'].includes(t)), ...specialPieces(b, i), b.ruin ? 'ruin' : '', b.wood ? b.wood + ' wood' : ''].filter(Boolean).map(title).join(', ') || 'No buildings'}</p>`
     }
     if (
       filter.i == null &&
@@ -347,6 +583,8 @@ function controls() {
       info += '<p>' + hints[filter.kind] + '</p>'
     if (filter.card)
       info += `<button class="peek" data-id="inspect">${card(filter.card)}</button>`
+    if (filter.kind === 'Service')
+      info += '<p>Card purchases come from the Riverfolk hand.</p>'
     const list = active()
     let content
     if (
@@ -364,8 +602,8 @@ function controls() {
           .map((a) =>
             btn(
               'do-' + options.indexOf(a),
-              (a.card
-                ? suitImg(suit(a.card))
+              (a.card || a.merch
+                ? suitImg(suit(a.card || a.merch))
                 : a.required
                   ? suitImg(a.required)
                   : '') +
@@ -384,8 +622,8 @@ function controls() {
   const kinds = [
     ...new Set(options.filter((a) => a !== advance).map((a) => a.kind)),
   ]
-  return `<div class="actions">${kinds.map((k) => btn('kind-' + k, img(icons[k]) + showName(k), 'action')).join('')}</div>
- ${g.f === 1 ? '<div class="queue">' + (g.stage === 'Birdsong' ? commitments(g) : g.queue).map((c) => '<span>' + suitImg(suit(c.card)) + c.kind + '</span>').join('') + '</div>' : ''}
+  return `<div class="actions">${kinds.map((k) => btn('kind-' + k, img(actionArt(k)) + showName(k), 'action')).join('')}</div>
+ ${g.f === 9 && g.stage === 'Daylight' ? '<div class="queue">' + g.retinue.map((r, i) => (g.retinueUsed.includes(i) ? '' : '<span>' + suitImg(suit(r.card)) + r.order + '</span>')).join('') + '</div>' : g.f === 1 ? '<div class="queue">' + (g.stage === 'Birdsong' ? commitments(g) : g.queue).map((c) => '<span>' + suitImg(suit(c.card)) + c.kind + '</span>').join('') + '</div>' : ''}
  ${advance ? stripe('do-' + options.indexOf(advance), advance.label) : ''}`
 }
 function save() {
@@ -406,7 +644,7 @@ function board() {
     return
   }
   options = human(g) ? actions(g) : []
-  app.innerHTML = `<section class="game">
+  app.innerHTML = `<section class="game seats-${seats.length}">
  <header><div class="round">Round ${g.round}<br>${img('vp', 'suit')}${g.goal} VP</div>
  ${seats.map((p) => btn('faction-' + p, head(p) + '<span>' + short[p] + '</span> ' + players[p].vp, 'score f' + p + (p === f ? ' current' : ''), 'aria-label="' + factions[p] + ' ' + players[p].vp + ' points"')).join('')}
  <div class="tools">${icon('log', 'log', 'Game log')}${icon('rules', 'book', 'How to play')}${icon('settings', 'gear', 'Settings')}</div></header>
@@ -441,7 +679,16 @@ function perform(a, n) {
   if (before.f === g.f && g.winner === null) {
     if (
       g.battle ||
-      a.kind === 'Battle' ||
+      (a.kind === 'Advance' && a.d != null) ||
+      [
+        'Battle',
+        'Flip',
+        'Expose',
+        'Draw',
+        'Delve',
+        'Sanctify',
+        'Service',
+      ].includes(a.kind) ||
       a.k === 'codebreakers' ||
       a.k === 'stand_and_deliver' ||
       a.k === 'tax_collector' ||
@@ -514,6 +761,7 @@ function click(id) {
       break
     case 'solo':
     case 'multi':
+      seatIndex = 0
       solo = cmd === 'solo'
       config = {
         seats: [0, 1, 2, 3],
@@ -523,27 +771,30 @@ function click(id) {
       }
       setup()
       break
-    case 'pick':
-      if (!config.seats.includes(v)) {
-        config.seats = [0, 1, 2, 3].slice(0, v + 1)
-        if (!solo) {
-          config.humans.push(v)
-          setup()
-          return
-        }
-      }
-      if (solo) config.humans = [v]
-      else if (config.humans.includes(v)) {
-        if (config.humans.length > 2)
-          config.humans = config.humans.filter((f) => f !== v)
-        else
-          return modal(
-            'Pass & Play',
-            '<p>Keep at least two human players. Select a computer faction to add another player.</p>',
-          )
-      } else config.humans.push(v)
+    case 'seat':
+      seatIndex = v
       setup()
       break
+    case 'toggle': {
+      const f = config.seats[seatIndex]
+      if (config.humans.includes(f)) {
+        if (config.humans.length <= 2)
+          return modal('Pass & Play', '<p>Keep at least two human players.</p>')
+        config.humans = config.humans.filter((x) => x !== f)
+      } else config.humans.push(f)
+      setup()
+      break
+    }
+    case 'pick': {
+      const { seats, humans } = config
+      const players = humans.map((f) => seats.indexOf(f))
+      const other = seats.indexOf(v)
+      if (other !== -1) seats[other] = seats[seatIndex]
+      seats[seatIndex] = v
+      config.humans = players.map((i) => seats[i])
+      setup()
+      break
+    }
     case 'start':
       if (g && g.winner === null)
         return modal(
@@ -612,7 +863,13 @@ function click(id) {
       break
     case 'site': {
       if (!human(g)) return
-      const action = active().find((a) => a.j === v && filter.i != null)
+      const matches = active().filter((a) => a.j === v && filter.i != null)
+      const action = matches.length === 1 ? matches[0] : null
+      if (matches.length > 1) {
+        filter.j = v
+        board()
+        break
+      }
       if (action) return click('do-' + options.indexOf(action))
       if (filter.i === v) filter = {}
       else if (active().some((a) => a.i === v)) filter.i = v
@@ -633,7 +890,11 @@ function click(id) {
       if (
         a.kind === 'End' &&
         g.left > 0 &&
-        (g.f === 0 || g.f === 3 || (g.f === 2 && g.stage === 'Evening'))
+        (g.f === 0 ||
+          g.f === 3 ||
+          g.f === 7 ||
+          g.f === 8 ||
+          (g.f === 2 && g.stage === 'Evening'))
       )
         return modal(
           'End turn?',
@@ -689,11 +950,7 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const { id, value } = e.target
   if (id === 'seats') {
-    config.seats = [0, 1, 2, 3].slice(0, Number(value))
-    config.humans = solo
-      ? [config.seats.includes(config.humans[0]) ? config.humans[0] : 0]
-      : [...config.seats]
-    setup()
+    resizeSeats(Number(value))
   } else if (id === 'leader' || id === 'goal') config[id] = Number(value)
   else if (id === 'sound') sound('ui-button1')
 })

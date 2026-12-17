@@ -1,69 +1,53 @@
 import { deck } from './deck.js'
-export const factions = [
-  'Marquise de Cat',
-  'Eyrie Dynasties',
-  'Woodland Alliance',
-  'Vagabond',
-]
-export const short = ['Cats', 'Eyrie', 'Alliance', 'Vagabond']
-export const art = ['cat', 'bird', 'mouse', 'raccoon']
-export const sites = [
-  'Fox Hollow',
-  'Pinecrest',
-  'Briar Glen',
-  'Lakeview',
-  'Sunrise Hill',
-  'Red Rock',
-  'Willow Bend',
-  'Oak Vale',
-  'Mossbank',
-  'Mill Creek',
-  'Rivergate',
-  'Fernwood',
-]
-export const coords = [
-  [11, 14],
-  [87, 23],
-  [83, 86],
-  [12, 81],
-  [54, 11],
-  [90, 52],
-  [58, 76],
-  [36, 87],
-  [11, 40],
-  [42, 28],
-  [63, 49],
-  [31, 55],
-]
-export const suits = [
-  'fox',
-  'mouse',
-  'rabbit',
-  'rabbit',
-  'rabbit',
-  'fox',
-  'mouse',
-  'fox',
-  'mouse',
-  'rabbit',
-  'mouse',
-  'fox',
-]
-export const links = [
-  [4, 9, 8],
-  [4, 5, 9],
-  [5, 6, 10],
-  [7, 8, 11],
-  [0, 1],
-  [1, 2, 10],
-  [2, 7, 11],
-  [3, 6],
-  [0, 3],
-  [0, 1, 11],
-  [2, 5, 11],
-  [3, 6, 9, 10],
-]
-const spaces = [1, 2, 1, 1, 2, 2, 2, 2, 2, 2, 3, 2]
+import {
+  factions,
+  short,
+  sites,
+  links,
+  suits,
+  leaders,
+  orders,
+  title,
+  cardName,
+  suit,
+  type,
+  match,
+  sum,
+  free,
+  available,
+  has,
+  count,
+  hand,
+  human,
+  wood,
+  commitments,
+  ruler,
+  random,
+  draw,
+  drop,
+  discard,
+  log,
+  score,
+  supporter,
+  outrage,
+  damage,
+  effect,
+  spend,
+  fight,
+  military,
+  canPlace,
+} from './woodland.js'
+export * from './woodland.js'
+import {
+  setupExpansion,
+  beginExpansion,
+  endExpansion,
+  expansionActions,
+  playExpansion,
+  services,
+  serviceAction,
+  craftPieces,
+} from './expansions.js'
 const tracks = ['sawmill', 'workshop', 'recruiter']
 const prices = [0, 1, 2, 3, 3, 4]
 const rewards = [
@@ -71,23 +55,6 @@ const rewards = [
   [0, 2, 2, 3, 4, 5],
   [0, 1, 2, 3, 3, 4],
 ]
-const owner = {
-  keep: 0,
-  sawmill: 0,
-  workshop: 0,
-  recruiter: 0,
-  roost: 1,
-  base: 2,
-  sympathy: 2,
-}
-export const leaders = ['Despot', 'Commander', 'Charismatic', 'Builder']
-const viziers = [
-  ['Move', 'Build'],
-  ['Move', 'Battle'],
-  ['Recruit', 'Battle'],
-  ['Recruit', 'Move'],
-]
-export const orders = ['Recruit', 'Move', 'Battle', 'Build']
 const items = {
   birdy_bindle: 'bag',
   gently_used_knapsack: 'bag',
@@ -115,109 +82,53 @@ const values = {
   hammer: 2,
   coin: 3,
 }
-export const suit = (k) => k.split('-')[0]
-const type = (k) => k.split('-')[1]
-export const title = (k) =>
-  k.replaceAll('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())
-export const cardName = (k) => title(type(k))
-const match = (k, s) => suit(k) === 'bird' || suit(k) === s
-const sum = (a) => a.reduce((x, y) => x + y, 0)
-export const count = (g, t) =>
-  sum(g.board.map((b) => b.p.filter((p) => p === t).length))
-const free = (b, i) =>
-  spaces[i] -
-  Number(!!b.ruin) -
-  b.p.filter((t) => !['keep', 'sympathy'].includes(t)).length
-const has = (b, f) =>
-  b.w[f] > 0 || b.p.some((t) => owner[t] === f) || (!f && b.wood > 0)
-const available = (g, f) =>
-  [25, 20, 10][f] - sum(g.board.map((b) => b.w[f])) - (f === 2 ? g.officers : 0)
-export const hand = (g) => g.players[g.f].hand
-export const human = (g) => g.players[g.f].human
-export const wood = (g) => sum(g.board.map((b) => b.wood))
-export const commitments = (g) => [
-  ...viziers[g.leader].map((kind) => ({ kind, card: 'bird-vizier' })),
-  ...g.decree,
-]
-export function ruler(b) {
-  const power = b.w
-    .slice(0, 3)
-    .map(
-      (w, i) =>
-        w +
-        b.p.filter((t) => !['keep', 'sympathy'].includes(t) && owner[t] === i)
-          .length,
-    )
-  const max = Math.max(...power)
-  return max === 0
-    ? -1
-    : power[1] === max
-      ? 1
-      : power[0] === power[2]
-        ? -1
-        : power.indexOf(max)
-}
-function random(g) {
-  g.seed = (Math.imul(g.seed, 1664525) + 1013904223) >>> 0
-  return g.seed / 4294967296
-}
-function draw(g, hand, n = 1) {
-  for (let i = 0; i < n; i++) {
-    if (!g.deck.length) g.deck = g.discard.splice(0)
-    if (!g.deck.length) break
-    hand.push(...g.deck.splice(Math.floor(random(g) * g.deck.length), 1))
-  }
-}
-function drop(g, hand, k) {
-  if (hand.includes(k)) g.discard.push(...hand.splice(hand.indexOf(k), 1))
-}
-function log(g, msg) {
-  g.log.unshift({ turn: g.round, f: g.f, text: msg })
-  g.log.length = Math.min(100, g.log.length)
-}
-function score(g, f, v) {
-  if (!v || g.winner !== null) return
-  const player = g.players[f]
-  player.vp = Math.max(0, player.vp + v)
-  log(g, short[f] + ' ' + (v > 0 ? '+' : '') + v + ' VP')
-  if (player.vp >= g.goal) g.winner = f
-}
 export function start({
-  humans = [0],
   seats = [0, 1, 2, 3],
+  humans = [seats[0]],
   goal = 30,
   seed = Date.now(),
   leader = 0,
 } = {}) {
+  if (
+    seats.length < 2 ||
+    seats.length > 6 ||
+    new Set(seats).size !== seats.length ||
+    seats.some((f) => !Number.isInteger(f) || !factions[f])
+  )
+    throw new Error('Choose two to six distinct factions.')
   const board = sites.map((_, i) => ({
-    w: [
-      i === 2 ? 0 : 1,
-      i === 2 ? 6 : 0,
-      0,
-      i === 11 && seats.includes(3) ? 1 : 0,
-    ],
+    w: factions.map(() => 0),
     p: [],
     wood: 0,
     ruin: { 5: 'sword', 9: 'bag', 10: 'hammer', 11: 'boot' }[i] ?? null,
   }))
-  board[0].p.push('keep', 'sawmill')
-  board[8].p.push('recruiter')
-  board[4].p.push('workshop')
-  board[2].p.push('roost')
+  if (seats.includes(0)) {
+    board.forEach((b, i) => {
+      if (i !== 2 || !seats.includes(1)) b.w[0] = 1
+    })
+    board[0].p.push('keep', 'sawmill')
+    board[8].p.push('recruiter')
+    board[4].p.push('workshop')
+  }
+  if (seats.includes(1)) {
+    board[2].p.push('roost')
+    board[2].w[1] = 6
+  }
+  if (seats.includes(3)) board[11].w[3] = 1
   const g = {
     board,
     goal,
     seed,
     log: [],
     winner: null,
-    f: 0,
+    f: seats[0],
     seats,
     round: 1,
     deck: deck.map(([k]) => k),
     discard: [],
     players: factions.map((_, i) => ({
       hand: [],
-      human: humans.includes(i),
+      human: seats.includes(i) && humans.includes(i),
       vp: 0,
       effects: [],
       items: [],
@@ -228,7 +139,7 @@ export function start({
     support: [],
     officers: 0,
     quests: [0, 0, 0],
-    relations: [0, 0, 0],
+    relations: factions.map(() => 0),
     damaged: 0,
     stock: {
       sword: 2,
@@ -243,6 +154,7 @@ export function start({
   for (const f of seats) draw(g, g.players[f].hand, 3)
   if (seats.includes(2)) draw(g, g.support, 3)
   g.players[3].items = ['torch', 'boot', 'sword', 'tea']
+  setupExpansion(g)
   begin(g)
   return g
 }
@@ -260,17 +172,22 @@ function begin(g) {
     left: 3,
     reveal: null,
   })
+  g.boat = false
+  g.mercenaries = false
+  g.purchased = 0
   g.pass = human(g) && g.players.filter((p) => p.human).length > 1
   log(g, factions[f] + ' begin their turn.')
+  if (f >= 4) return beginExpansion(g)
   if (f === 0) {
     for (const b of board)
-      for (const t of b.p) if (t === 'sawmill' && wood(g) < 8) b.wood++
+      for (const t of b.p)
+        if (t === 'sawmill' && canPlace(b, 0) && wood(g) < 8) b.wood++
   } else if (f === 1) {
     if (!hand(g).length) draw(g, hand(g))
     if (!count(g, 'roost')) {
       const i = board
         .map((b, i) => i)
-        .filter((i) => free(board[i], i) > 0 && !board[i].p.includes('keep'))
+        .filter((i) => free(board[i], i) > 0 && canPlace(board[i], 1))
         .sort((i, j) => sum(board[i].w) - sum(board[j].w))[0]
       if (i != null) {
         board[i].p.push('roost')
@@ -288,7 +205,7 @@ function begin(g) {
 }
 function finish(g) {
   const { f, players } = g
-  let n = 1
+  let n = f >= 4 ? endExpansion(g) : 1
   if (f === 0)
     n += Number(count(g, 'recruiter') >= 3) + Number(count(g, 'recruiter') >= 5)
   if (f === 1) {
@@ -303,7 +220,7 @@ function finish(g) {
   while (hand(g).length > 5)
     drop(g, hand(g), hand(g).find((k) => suit(k) !== 'bird') || hand(g)[0])
   g.f = g.seats[(g.seats.indexOf(f) + 1) % g.seats.length]
-  if (!g.f) g.round++
+  if (g.f === g.seats[0]) g.round++
   begin(g)
 }
 function network(g, i) {
@@ -312,135 +229,21 @@ function network(g, i) {
     for (const k of links[j]) if (ruler(g.board[k]) === 0) region.add(k)
   return [...region].sort((a, b) => g.board[b].wood - g.board[a].wood)
 }
-function supporter(g, k) {
-  if (count(g, 'base') || g.support.length < 5) {
-    if (k) g.support.push(k)
-    else draw(g, g.support)
-  } else if (k) g.discard.push(k)
-}
-function outrage(g, f, i) {
-  if (f === 2) return
-  const h = g.players[f].hand,
-    k = h.find((c) => match(c, suits[i]))
-  supporter(g, k ? h.splice(h.indexOf(k), 1)[0] : null)
-  log(g, 'Outrage at ' + sites[i] + ' adds a supporter.')
-}
-function damage(g, i, f, n, by) {
-  const b = g.board[i]
-  if (f === 3) {
-    g.damaged = Math.min(g.players[3].items.length, g.damaged + n)
-    return
-  }
-  const lost = Math.min(n, b.w[f])
-  b.w[f] -= lost
-  if (by === 3 && lost) {
-    score(g, 3, lost - Number(g.relations[f] !== -1))
-    g.relations[f] = -1
-  }
-  let vp = 0
-  for (let j = lost; j < n; j++) {
-    const t = b.p.find((t) => owner[t] === f)
-    if (!f && b.wood) b.wood--
-    else if (t) {
-      b.p.splice(b.p.indexOf(t), 1)
-      if (t === 'sympathy') outrage(g, by, i)
-      if (t === 'base') {
-        for (const c of [...g.support])
-          if (match(c, suits[i])) drop(g, g.support, c)
-        g.officers = Math.floor(g.officers / 2)
-        while (!count(g, 'base') && g.support.length > 5)
-          drop(g, g.support, g.support[0])
-      }
-    } else break
-    vp++
-  }
-  score(g, by, vp + Number(vp > 0 && by === 1 && !g.leader))
-  if (f === 0 && lost >= 2 && g.board[0].p.includes('keep')) {
-    const h = g.players[0].hand,
-      k = h.find((c) => match(c, suits[i]))
-    if (k) {
-      drop(g, h, k)
-      g.board[0].w[0] += lost
-      log(g, 'Field Hospitals return ' + lost + ' warriors to the Keep.')
-    }
-  }
-}
-const effect = (g, f, t) => g.players[f].effects.some((c) => type(c) === t)
-function spend(g, f, t) {
-  const a = g.players[f].effects,
-    k = a.find((c) => type(c) === t)
-  if (k) {
-    drop(g, a, k)
-    return 1
-  }
-  return 0
-}
-function fight(g, i, d) {
-  const f = g.f,
-    b = g.board[i]
-  const ambush = (p) =>
-    g.players[p].hand.find((c) => type(c) === 'ambush' && match(c, suits[i]))
-  if (ambush(d) && !effect(g, f, 'scouting_party')) {
-    drop(g, g.players[d].hand, ambush(d))
-    if (ambush(f)) {
-      drop(g, hand(g), ambush(f))
-      log(g, 'Ambush foiled.')
-    } else {
-      damage(g, i, f, 2, d)
-      log(g, 'Ambush deals two hits.')
-    }
-  }
-  if (!b.w[f] || g.winner !== null) return
-  const strength = (p) =>
-    p === 3
-      ? Math.max(
-          0,
-          g.players[3].items.filter((t) => t === 'sword').length - g.damaged,
-        )
-      : b.w[p]
-  const roll = () => Math.floor(random(g) * 4)
-  const dice = [roll(), roll()].sort((a, b) => (d === 2 ? a - b : b - a))
-  let a = Math.min(dice[0], strength(f)),
-    r = Math.min(dice[1], strength(d))
-  if (a && spend(g, d, 'armorers')) a = 0
-  if (r && spend(g, f, 'armorers')) r = 0
-  if (!strength(d)) a++
-  if (f === 1 && g.leader === 1) a++
-  if (effect(g, f, 'brutal_tactics')) {
-    a++
-    score(g, d, 1)
-  }
-  r += spend(g, d, 'sappers')
-  log(
-    g,
-    short[f] +
-      ' vs ' +
-      short[d] +
-      ' at ' +
-      sites[i] +
-      ' · rolled ' +
-      dice.join(' / ') +
-      ' · hits ' +
-      a +
-      ' / ' +
-      r,
-  )
-  damage(g, i, d, a, f)
-  damage(g, i, f, r, d)
-  g.battle = { dice, f, d, i, a, r }
-}
 function craftActions(g, add) {
   const f = g.f,
     p = g.players[f]
-  const sources = g.board.flatMap((b, i) =>
-    f === 3
-      ? b.w[3]
-        ? p.items.filter((t) => t === 'hammer').map(() => suits[i])
-        : []
-      : b.p
-          .filter((t) => t === ['workshop', 'roost', 'sympathy'][f])
-          .map(() => suits[i]),
-  )
+  const sources =
+    f >= 4
+      ? craftPieces(g)
+      : g.board.flatMap((b, i) =>
+          f === 3
+            ? b.w[3]
+              ? p.items.filter((t) => t === 'hammer').map(() => suits[i])
+              : []
+            : b.p
+                .filter((t) => t === ['workshop', 'roost', 'sympathy'][f])
+                .map(() => suits[i]),
+        )
   for (const s of g.crafted)
     if (sources.includes(s)) sources.splice(sources.indexOf(s), 1)
   for (const card of new Set(p.hand)) {
@@ -456,7 +259,8 @@ function craftActions(g, add) {
       use.push(...pool.splice(idx, 1))
     }
     if (use.length === cost.length) {
-      const vp = item ? (f === 1 && g.leader !== 3 ? 1 : values[item]) : 0
+      const vp =
+        item && f !== 8 ? (f === 1 && g.leader !== 3 ? 1 : values[item]) : 0
       add(
         'Craft',
         cardName(card) + (vp ? ' · +' + vp + ' VP' : ''),
@@ -465,61 +269,6 @@ function craftActions(g, add) {
       )
     }
   }
-}
-function military(g, add, kind, required = 'bird') {
-  const { f, board } = g
-  board.forEach((b, i) => {
-    if (required !== 'bird' && suits[i] !== required) return
-    const at = { i }
-    if (
-      kind === 'Recruit' &&
-      b.p.includes(f === 1 ? 'roost' : 'base') &&
-      available(g, f) >= (f === 1 && g.leader === 2 ? 2 : 1)
-    )
-      add(kind, sites[i], at, 5 - b.w[f] * 0.1)
-    if (
-      kind === 'Build' &&
-      ruler(b) === 1 &&
-      free(b, i) > 0 &&
-      !b.p.includes('roost') &&
-      !b.p.includes('keep') &&
-      count(g, 'roost') < 7
-    )
-      add(kind, 'Roost · ' + sites[i], at, 11)
-    if (!b.w[f]) return
-    if (kind === 'Battle' && (f !== 3 || g.damaged === 0)) {
-      for (const d of g.seats)
-        if (
-          d !== f &&
-          has(b, d) &&
-          (d !== 3 || g.damaged < g.players[3].items.length)
-        )
-          add(
-            kind,
-            sites[i] + ' · ' + short[d],
-            { i, d },
-            (b.w[f] >= b.w[d] ? 6 : 2) +
-              (b.p.some((t) => owner[t] === d) ? 2 : 0) +
-              g.players[d].vp * 0.07,
-          )
-    }
-    if (kind === 'Move' || kind === 'Slip') {
-      for (const j of links[i]) {
-        const dst = board[j]
-        if (f !== 3 && ruler(b) !== f && ruler(dst) !== f) continue
-        const max = b.w[f]
-        let weight = 1
-        if (f === 1)
-          weight +=
-            (!dst.p.includes('roost') && free(dst, j) > 0 && max > 1 ? 6 : 0) +
-            (max > 2 ? 2 : 0)
-        if (!f) weight += dst.w[1] && max > 1 ? 4 : 0
-        if (f === 3) weight += dst.ruin ? 7 : 0
-        if (f === 2) weight += !dst.p.includes('sympathy') ? 3 : 0
-        add(kind, sites[i] + ' → ' + sites[j], { i, j, max }, weight)
-      }
-    }
-  })
 }
 function powers(g, add) {
   const { f, board } = g
@@ -557,20 +306,27 @@ export function actions(g) {
     craftActions(g, add)
     powers(g, add)
   }
+  services(g, add)
+  if (f >= 4) {
+    expansionActions(g, add, end)
+    return list
+  }
   if (!f) {
     const lumber = wood(g)
     if (left > 0) {
-      if (!g.recruited && count(g, 'recruiter') && available(g, 0))
-        add(
-          'Recruit',
-          'All recruiters · +' +
-            Math.min(count(g, 'recruiter'), available(g, 0)),
-          {},
-          7,
-        )
+      const recruits = Math.min(
+        available(g, 0),
+        sum(
+          board.map((b) =>
+            canPlace(b, 0) ? b.p.filter((t) => t === 'recruiter').length : 0,
+          ),
+        ),
+      )
+      if (!g.recruited && recruits > 0)
+        add('Recruit', 'All recruiters · +' + recruits, {}, 7)
       military(g, add, 'Battle')
       board.forEach((b, i) => {
-        if (b.p.includes('sawmill') && lumber < 8)
+        if (b.p.includes('sawmill') && canPlace(b, 0) && lumber < 8)
           for (const card of new Set(h))
             if (match(card, suits[i]))
               add(
@@ -579,7 +335,7 @@ export function actions(g) {
                 { i, card },
                 lumber < 2 ? 4 : 1,
               )
-        if (ruler(b) !== 0 || free(b, i) <= 0) return
+        if (ruler(b) !== 0 || free(b, i) <= 0 || !canPlace(b, 0)) return
         const supply = network(g, i),
           total = sum(supply.map((j) => board[j].wood))
         tracks.forEach((t, m) => {
@@ -631,7 +387,8 @@ export function actions(g) {
           )
         }
       }
-      if (g.added || !list.length) add('Next', 'Begin Daylight', {}, 30)
+      if (g.added || !list.some((a) => a.kind === 'Decree'))
+        add('Next', 'Begin Daylight', {}, 30)
     } else if (stage === 'Turmoil') {
       leaders.forEach((l, i) => {
         if (!g.retired.includes(i)) add('Leader', l, { leader: i }, 4 - i)
@@ -662,7 +419,7 @@ export function actions(g) {
     if (stage === 'Birdsong') {
       const n = count(g, 'sympathy')
       board.forEach((b, i) => {
-        if (b.p.includes('keep')) return
+        if (!canPlace(b, 2)) return
         const pay = g.support
           .filter((k) => match(k, suits[i]))
           .sort(
@@ -685,7 +442,8 @@ export function actions(g) {
           (!n || links[i].some((j) => board[j].p.includes('sympathy')))
         ) {
           const cost =
-            (n < 3 ? 1 : n < 6 ? 2 : 3) + Number(Math.max(b.w[0], b.w[1]) >= 3)
+            (n < 3 ? 1 : n < 6 ? 2 : 3) +
+            Number(Math.max(...b.w.filter((_, p) => p !== 2)) >= 3)
           if (pay.length >= cost)
             add(
               'Spread',
@@ -714,7 +472,7 @@ export function actions(g) {
           if (
             b.w[2] &&
             !b.p.includes('sympathy') &&
-            !b.p.includes('keep') &&
+            canPlace(b, 2) &&
             count(g, 'sympathy') < 10
           )
             add('Organize', sites[i], { i }, 10)
@@ -759,8 +517,12 @@ export function play(g, a, n = 1) {
   g.battle = null
   log(
     g,
-    kind + ' · ' + a.label + (kind === 'Build' && !f ? ' at ' + sites[i] : ''),
+    kind +
+      ' · ' +
+      (kind === 'Plot' ? sites[i] : a.label) +
+      (kind === 'Build' && !f ? ' at ' + sites[i] : ''),
   )
+  if (kind === 'Service' || kind === 'Expose') return serviceAction(g, a)
   if (kind === 'End') return finish(g)
   if (kind === 'Rest') {
     g.damaged = 0
@@ -771,7 +533,8 @@ export function play(g, a, n = 1) {
     if (a.item) {
       drop(g, h, card)
       g.stock[a.item]--
-      p.items.push(a.item)
+      if (f === 8) g.hoard.push(a.item)
+      else p.items.push(a.item)
       score(g, f, a.vp)
     } else if (type(card).startsWith('favor')) {
       drop(g, h, card)
@@ -788,6 +551,9 @@ export function play(g, a, n = 1) {
     const amount = Math.max(1, Math.min(a.max, n))
     b.w[f] -= amount
     board[j].w[f] += amount
+    if (f === 8 && g.lord === i) g.lord = j
+    if (f === 9 && b.relics?.length)
+      (board[j].relics ??= []).push(...b.relics.splice(0, amount))
     if (f !== 3 && board[j].p.includes('sympathy')) outrage(g, f, j)
   }
   if (kind === 'Power') {
@@ -798,6 +564,7 @@ export function play(g, a, n = 1) {
     }
     if (k === 'tax_collector') {
       b.w[f]--
+      if (f === 8 && g.lord === i && !b.w[8]) g.lord = null
       draw(g, h)
     }
     if (k === 'better_burrow_bank') {
@@ -818,6 +585,7 @@ export function play(g, a, n = 1) {
     else if (k === 'command_warren') fight(g, i, d)
     return
   }
+  if (f >= 4) return playExpansion(g, a, move)
   if (kind === 'Next') {
     if (g.stage === 'Birdsong') {
       g.stage = 'Daylight'
@@ -840,7 +608,7 @@ export function play(g, a, n = 1) {
   }
   if (kind === 'Turmoil') {
     score(g, 1, -commitments(g).filter((c) => suit(c.card) === 'bird').length)
-    g.discard.push(...g.decree.map((c) => c.card))
+    for (const { card } of g.decree) discard(g, card)
     g.decree = []
     g.queue = []
     g.stage = 'Turmoil'
@@ -874,7 +642,8 @@ export function play(g, a, n = 1) {
       g.recruited = true
       for (const c of board)
         for (const t of c.p)
-          if (t === 'recruiter' && available(g, 0) > 0) c.w[0]++
+          if (t === 'recruiter' && canPlace(c, 0) && available(g, 0) > 0)
+            c.w[0]++
     }
     if (kind === 'Build') {
       let need = a.cost

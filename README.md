@@ -1,10 +1,25 @@
 # Root v2.0
 
-Play an unofficial browser adaptation of Root on the autumn board. Start Solo Play against computer opponents or Pass & Play on one device. Choose two to four factions, an Eyrie leader, and a 15 or 30 point target. Games save automatically to the current browser and origin.
+Play an unofficial browser adaptation of Root on the autumn board. Start Solo Play against computer opponents or Pass & Play on one device. Choose two to six distinct factions in any order, an Eyrie leader when applicable, and a 15 or 30 point target. Games save automatically to the current browser and origin.
+
+## Choosing factions
+
+Set the number of seats, select a seat at the top, then choose its faction from the gallery. Selecting a faction already in play swaps the two seats. In Solo Play you control the first seat. In Pass & Play you can switch seats to computer control as long as two people remain. Open How to Play for faction rules and tap a score to inspect a faction during a match.
+
+The four original factions are the Marquise de Cat, Eyrie Dynasties, Woodland Alliance and Vagabond. All six additional factions support both human and computer turns.
+
+| Faction | Key actions |
+| --- | --- |
+| Riverfolk Company | Set prices, sell services, establish trade posts and earn dividends. |
+| Lizard Cult | Track discarded suits, spend acolytes on conspiracies and tend gardens. |
+| Underground Duchy | Dig tunnels, deploy from the Burrow, build and sway ministers. |
+| Corvid Conspiracy | Place, swap and flip hidden plots. Rivals can guess a plot to expose it. |
+| Lord of the Hundreds | Choose moods, advance the warlord, raze with mobs and build a hoard. |
+| Keepers in Iron | Manage the retinue, encamp at waystations, delve and recover relics. |
 
 ## Run and verify
 
-Run `npm start` with Python 3 installed, then visit [the game](http://localhost:3000/). The static client uses native JavaScript modules. Run `npm test` with Node 22 or later to exercise the rules and simulate 120 matches.
+Run `npm start` with Python 3 installed, then visit [the game](http://localhost:3000/). The static client uses native JavaScript modules. Run `npm test` with Node 22 or later to exercise the rules and simulate 355 matches, including every two-faction matchup and 100 six-player games.
 
 ## Cloudflare
 
@@ -14,9 +29,9 @@ Run `npm start` with Python 3 installed, then visit [the game](http://localhost:
 
 ## Scope
 
-The uploaded Unity Android build contained native libraries and assets. This project runs a separate JavaScript rules engine. It supports the Marquise, Eyrie, Alliance and Vagabond. Cats and Eyrie occupy the first two seats. The other seats join in order.
+The uploaded Unity Android build contained native libraries and assets. This project runs a separate JavaScript rules engine.
 
-This version uses a 2D board with fixed setup, a subset of the standard deck, simplified crafting and battle timing, automatic card and casualty selection, and a simplified Vagabond action and quest system. The computer opponents use weighted legal actions. Online accounts, network multiplayer, campaigns, expansions, alternate maps, dominance victories, the native 3D scenes and Android modifications are outside this build. Save files are local to this version.
+This version uses a 2D board with fixed starting clearings, a subset of the standard deck, simplified crafting and battle timing, automatic card and casualty selection, and a simplified Vagabond action and quest system. The expansion rules also simplify service payments, minister abilities, warlord advances and retinue timing. Relic caches sit at clearing edges. Computer opponents use weighted legal actions. Online accounts, network multiplayer, campaigns, alternate maps, dominance victories, the native 3D scenes and Android modifications are outside this build. Save files are local to this version.
 
 ## Credits
 

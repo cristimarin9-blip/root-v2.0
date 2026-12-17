@@ -299,13 +299,6 @@ nav .stripe {
   margin: 1vh auto;
   flex-shrink: 0;
 }
-.factions {
-  display: flex;
-  gap: 1.3vw;
-  margin: auto 0;
-  width: min(100%, 1450px);
-  justify-content: center;
-}
 .f0 {
   --color: #e78d43;
   --pattern: url(art/pattern0.webp);
@@ -322,58 +315,11 @@ nav .stripe {
   --color: #adb0bc;
   --pattern: url(art/pattern3.webp);
 }
-.faction {
-  flex: 1;
-  max-width: 340px;
-  border: 3px solid #271b20;
-  background: var(--paper);
-  box-shadow: 0 8px 16px #130e19aa;
-  color: var(--ink);
-  border-radius: 5px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding-bottom: 1em;
-}
-.faction .portrait {
-  background: var(--color) var(--pattern) center/cover;
-  width: 100%;
-  height: clamp(120px, 31vh, 380px);
-  margin-bottom: 0.75em;
-  border-bottom: 2px solid var(--ink);
-}
 .portrait img {
   width: 100%;
   height: 100%;
   padding: 4%;
   filter: drop-shadow(1px 4px 2px #130715a1);
-}
-.faction h3 {
-  font-size: clamp(17px, 1.78vw, 31px);
-}
-.faction.selected {
-  outline: 4px solid #ffcd4f;
-  outline-offset: 1px;
-  translate: 0 -5px;
-}
-.faction.absent {
-  opacity: 0.36;
-  filter: grayscale(1);
-  cursor: default;
-}
-.role {
-  margin: 0.4em 0;
-  font-weight: bold;
-}
-.role img {
-  width: 1.45em;
-  height: 1.45em;
-  margin-right: 0.25em;
-}
-.faction p {
-  font-size: 0.92em;
-  margin: 0.1em 0.9em;
 }
 .setup-controls {
   display: flex;
@@ -770,9 +716,6 @@ aside {
   .score span {
     display: none;
   }
-  .faction p {
-    font-size: 14px;
-  }
   .setup-controls {
     font-size: 15px;
   }
@@ -806,30 +749,6 @@ aside {
   }
   .credits {
     bottom: 1.8vh;
-  }
-  .factions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1.8vh 3vw;
-    max-width: 600px;
-  }
-  .faction {
-    padding-bottom: 0.25em;
-    width: 100%;
-  }
-  .faction p {
-    display: none;
-  }
-  .faction .portrait {
-    height: clamp(90px, 16vh, 194px);
-    margin-bottom: 0.2em;
-  }
-  .faction h3 {
-    font-size: clamp(15px, 3.8vw, 23px);
-  }
-  .role {
-    margin: 0.1em;
-    font-size: 0.93em;
   }
   .setup {
     padding: 1.8vh 3vw;
@@ -930,18 +849,9 @@ aside {
   .setup {
     padding: 1.5vh 2vw;
   }
-  .faction {
-    padding-bottom: 0;
-  }
-  .faction p,
   .setup > p,
   .score span {
     display: none;
-  }
-  .faction .portrait {
-    height: 29vh;
-    min-height: 65px;
-    margin-bottom: 0.2em;
   }
   .setup h2 {
     font-size: 1.4em;
@@ -949,9 +859,6 @@ aside {
   .setup > .stripe {
     padding: 0;
     min-height: 38px;
-  }
-  .role {
-    margin: 0;
   }
   .game {
     grid-template-columns: 1fr 33vw;
@@ -1020,5 +927,333 @@ aside {
   .action img {
     width: clamp(42px, 6.7vh, 64px);
     height: clamp(42px, 6.7vh, 64px);
+  }
+}
+.f4 {
+  --color: #4ca39b;
+  --pattern: url(art/pattern4.webp);
+}
+.f5 {
+  --color: #e6bd45;
+  --pattern: url(art/pattern5.webp);
+}
+.f6 {
+  --color: #a36d54;
+  --pattern: url(art/pattern6.webp);
+}
+.f7 {
+  --color: #945cab;
+  --pattern: url(art/pattern7.webp);
+}
+.f8 {
+  --color: #bc423a;
+  --pattern: url(art/pattern8.webp);
+}
+.f9 {
+  --color: #b9b5a3;
+  --pattern: url(art/pattern9.webp);
+}
+:is(.f4, .f5, .f6, .f7, .f8, .f9):is(.score, .seat),
+:is(.f4, .f5, .f6, .f7, .f8, .f9) :is(.portrait, .turn) {
+  background: var(--color) var(--pattern) center/88px repeat;
+  background-blend-mode: soft-light;
+}
+.setup {
+  padding: 1.6dvh 3vw 2.3dvh;
+  gap: 1.5dvh;
+}
+.setupbar h2 {
+  font-size: clamp(22px, 4dvh, 42px);
+}
+.lineup {
+  display: flex;
+  gap: 1vw;
+  justify-content: center;
+  width: min(100%, 1190px);
+}
+.seat {
+  display: flex;
+  gap: 0.35em;
+  align-items: center;
+  justify-content: center;
+  background: var(--color) var(--pattern) center/cover;
+  border: 2px solid #22171b;
+  color: white;
+  text-shadow: 1px 1px 3px #130c0f;
+  min-width: 0;
+  flex: 1;
+  max-width: 190px;
+  border-radius: 4px;
+  padding: 0.28em;
+  font-size: 0.95em;
+}
+.seat small {
+  display: block;
+  font-family: Root, serif;
+  font-size: 1.05em;
+}
+.seat .head {
+  width: 2.25em;
+  height: 2.25em;
+  flex: none;
+}
+.picked {
+  outline: 3px solid #ffd65a;
+  outline-offset: 2px;
+}
+.picknote {
+  font:
+    1.06em Root,
+    serif;
+}
+.picknote .small {
+  font-size: 0.8em;
+  margin-left: 1em;
+  padding: 0.15em 0.6em;
+}
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  flex: 1;
+  min-height: 310px;
+  max-height: 63dvh;
+  width: min(100%, 1450px, 161dvh);
+  margin: auto;
+  gap: clamp(12px, 2dvh, 24px) 1.3vw;
+}
+.candidate {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid #281818;
+  box-shadow: 0 5px 9px #120f1896;
+  border-radius: 5px;
+}
+.candidate .portrait {
+  min-height: 0;
+  flex: 1;
+  position: relative;
+  background: var(--color) var(--pattern) center/cover;
+  width: 100%;
+  overflow: hidden;
+  border-bottom: 2px solid var(--ink);
+}
+.candidate .portrait img {
+  position: absolute;
+  inset: 0;
+  padding: 2%;
+  transition: transform 0.25s;
+}
+.candidate:hover img {
+  transform: scale(1.07);
+}
+.candidate h3 {
+  padding: 0.42em 0.1em;
+  width: 100%;
+  font-size: clamp(14px, min(1.45vw, 2.5dvh), 26px);
+  margin: auto;
+  line-height: 1.15;
+}
+.candidate .portrait span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: #ffefbf;
+  background: #251921ed;
+  padding: 0.28em 0.7em 0.25em 0.45em;
+  font-size: 0.8em;
+  border-radius: 0 0 10px 0;
+}
+.candidate.picked .portrait span {
+  background: #ffcd50;
+  color: var(--ink);
+}
+.picktip {
+  max-width: 97%;
+  font-size: 1.03em;
+}
+.setup-controls {
+  margin: 0;
+}
+.setup-controls .stripe {
+  min-height: 38px;
+  width: clamp(175px, 22vw, 325px);
+  margin: 0;
+  font-size: 1.15em;
+  color: var(--ink);
+}
+.setup-controls select {
+  margin-left: 0.2em;
+  padding: 0.24em 0.5em;
+}
+.site span {
+  flex-wrap: wrap;
+  max-width: 9em;
+}
+.site .cache {
+  opacity: 0.7;
+  filter: drop-shadow(1px 1px 1px #000);
+  width: 1.25em;
+  height: 1.25em;
+}
+.site:hover,
+.site:focus {
+  z-index: 2;
+}
+.site {
+  max-width: 17%;
+}
+.action {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1150px) {
+  .seats-6 .score span,
+  .seats-5 .score span {
+    display: none;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .setup {
+    padding: 1.4dvh 2.8vw;
+    gap: 1.3dvh;
+  }
+  .setup .seat {
+    flex-direction: column;
+    gap: 0;
+    font-size: clamp(10px, 2.95vw, 16px);
+    padding: 0.22em;
+  }
+  .seat small {
+    display: none;
+  }
+  .lineup {
+    gap: 1.9vw;
+  }
+  .gallery {
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(5, 1fr);
+    width: 100%;
+    gap: 1.45dvh 3vw;
+    min-height: 330px;
+  }
+  .candidate {
+    display: grid;
+    grid-template-columns: 43% 57%;
+    align-items: stretch;
+  }
+  .candidate .portrait {
+    border-bottom: 0;
+    border-right: 1px solid;
+  }
+  .candidate .portrait span {
+    font-size: 10px;
+    top: auto;
+    bottom: 0;
+    border-radius: 0 6px 0 0;
+  }
+  .candidate h3 {
+    font-size: clamp(12px, 3.5vw, 19px);
+    padding: 0.2em;
+    overflow-wrap: anywhere;
+  }
+  .picktip {
+    font-size: 15px;
+    min-height: 2.4em;
+  }
+  .picknote {
+    font-size: 14px;
+  }
+  .setup-controls {
+    font-size: 14px;
+    gap: 1.5dvh 2.4vw;
+  }
+  .setup-controls label {
+    display: flex;
+    flex-direction: column;
+  }
+  .setup-controls .stripe {
+    width: 75%;
+    flex: none;
+  }
+  .setup-controls select {
+    padding: 0.15em;
+  }
+  .seats-6 .score,
+  .seats-5 .score {
+    font-size: clamp(12px, 3.5vw, 17px);
+    min-width: 0;
+    flex-direction: column;
+    line-height: 1;
+  }
+  .seats-6 .head,
+  .seats-5 .head {
+    width: 1.4em;
+    height: 1.4em;
+  }
+  .seats-6 .round,
+  .seats-5 .round {
+    font-size: 11px;
+  }
+  .turn h3 {
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-height: 610px) and (orientation: landscape) {
+  .setup {
+    font-size: 14px;
+    gap: 1.3dvh;
+    padding: 1.5dvh 2vw;
+  }
+  .setupbar {
+    position: absolute;
+    pointer-events: none;
+    inset: 1.5dvh 1.4vw auto;
+    width: auto;
+  }
+  .setupbar button {
+    pointer-events: auto;
+  }
+  .setupbar h2,
+  .seat small,
+  .picktip {
+    display: none;
+  }
+  .lineup {
+    width: 72%;
+  }
+  .seat {
+    font-size: 12px;
+  }
+  .seat .head {
+    height: 1.8em;
+    width: 1.8em;
+  }
+  .gallery {
+    min-height: 198px;
+    gap: 10px 12px;
+    width: 97%;
+    max-height: 67dvh;
+  }
+  .candidate h3 {
+    font-size: clamp(11px, 1.54vw, 16px);
+    padding: 0.25em 0;
+  }
+  .candidate .portrait span {
+    font-size: 10px;
+  }
+  .setup-controls {
+    font-size: 13px;
+  }
+  .setup-controls .stripe {
+    min-height: 32px;
+    width: 145px;
+  }
+  .setup-controls select {
+    padding: 0.12em 0.3em;
   }
 }
