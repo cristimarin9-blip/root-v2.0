@@ -1,7 +1,55 @@
 // The two fighters are loaded on demand. Each mesh contains twelve samples
 // of its idle clip followed by twelve samples of its running cycle.
 import die from './die.js'
-import { short } from './woodland.js'
+import { short, title } from './woodland.js'
+
+// A visual verdict only. Hits can exceed removals or be prevented entirely.
+export function battleOutcome(sides) {
+  const losses = sides.map(
+    ({ lost, returned = 0, damaged = 0 }) =>
+      Object.values(lost).reduce((sum, n) => sum + n, 0) - returned + damaged,
+  )
+  if (losses[0] === losses[1]) return ['Draw', 'Draw']
+  return losses[0] < losses[1] ? ['Victory', 'Defeat'] : ['Defeat', 'Victory']
+}
+
+function remaining(b, i) {
+  const lost = b.sides?.[i].lost
+  return b.units[i] - (lost?.warrior || 0) - (lost?.warlord || 0)
+}
+
+function casualtyText({ lost, returned, damaged }) {
+  const pieces = Object.entries(lost).map(([piece, n]) => {
+    const name = piece.startsWith('base_')
+      ? title(piece.slice(5)) + ' base'
+      : title(piece)
+    return name + '\u00a0×' + n
+  })
+  if (returned) pieces.push(returned + ' returned')
+  if (damaged)
+    pieces.push(damaged + (damaged === 1 ? ' item' : ' items') + ' damaged')
+  return pieces.length
+    ? (Object.keys(lost).length ? 'Lost ' : '') + pieces.join(' · ')
+    : 'No losses'
+}
+
+function resultPanel(b, img, lossSummary) {
+  const { sides } = b
+  if (!sides) return ''
+  const outcome = battleOutcome(sides)
+  return `<div class="verdict" role="status" aria-atomic="true">${sides
+    .map(
+      (side, i) =>
+        `<div class="result ${outcome[i].toLowerCase()}">
+      <div class="ribbon"><span>${img('head' + side.f)}</span>
+        <div>${short[side.f]}<strong>${outcome[i]}</strong></div>
+      </div>
+      ${remaining(b, i) === 0 && lossSummary ? `<div class="fallen" aria-hidden="true">${lossSummary(side, true)}</div>` : ''}
+      <div class="casualties">${casualtyText(side)}</div>
+    </div>`,
+    )
+    .join('')}</div>`
+}
 
 const vertex = `#version 300 es
 layout(location=0) in vec2 uv;
@@ -144,44 +192,63 @@ function renderer() {
 let stage
 const unit = (t) => Math.max(0, Math.min(1, t))
 const smooth = (t) => unit(t) ** 2 * (3 - 2 * unit(t))
-function animate(stage, models, b, t) {
+function animate(stage, models, b, outcome, t) {
   stage.clear()
   const charge = smooth((t - 0.75) / 0.72)
   const recoil = smooth((t - 1.62) / 0.65)
   const clash = charge - recoil
+  const settle = smooth((t - 2.04) / 0.56)
   for (const shade of [true, false]) {
     for (const side of [0, 1]) {
       const sign = side ? -1 : 1
       const hurt = (side ? b.a : b.r) > 0
+      const survivors = remaining(b, side)
+      const won = outcome?.[side] === 'Victory'
       for (let j = 0; j < Math.min(3, b.units[side]); j++) {
+        // Show at most three figures, even if a larger force survives.
+        const fallen = j >= survivors
+        const flight = fallen ? unit((t - 1.54 - 0.05 * j) / 0.78) : 0
+        if (flight === 1) continue
         const offset = j === 1 ? 0.42 : j === 2 ? 0.55 : 0
         const x =
-          sign * (-0.93 - offset + 0.68 * clash - (hurt ? 0.18 : 0) * recoil)
+          sign *
+          (-0.93 -
+            offset +
+            0.68 * clash -
+            (hurt ? 0.18 : 0) * recoil -
+            1.7 * flight)
         const ground = j === 1 ? -0.41 : j === 2 ? -0.76 : -0.69
         const z = j === 1 ? -0.87 : j === 2 ? 0.36 : 0
-        const hop =
-          Math.sin(Math.PI * unit((t - 1.51) / 0.72)) * (hurt ? 0.29 : 0.07)
-        const size = (j ? 0.8 : 1.06) * (1 + 0.08 * clash)
+        const hop = fallen
+          ? 3.1 * flight * (1 - flight)
+          : Math.sin(Math.PI * unit((t - 1.51) / 0.72)) * (hurt ? 0.29 : 0.07) +
+            (won ? 0.21 * Math.sin(Math.PI * settle) : 0)
+        const size = (j ? 0.8 : 1.06) * (1 + 0.08 * clash - 0.48 * flight)
         const frame =
           t > 0.72 && t < 1.58
             ? 12 + (((t - 0.72) * 30 + j * 4) % 12)
             : (t * 7 + j * 3) % 12
-        const yaw = sign * (0.8 + clash * 0.55 + 0.07 * Math.sin(t * 3 + j))
+        const yaw =
+          sign *
+          (0.8 +
+            clash * 0.55 +
+            0.07 * Math.sin(t * 3 + j) -
+            (won ? 0.55 * settle : 0))
         models[side](
           x,
-          ground + (shade ? 0 : hop),
+          ground + 0.1 * settle + (shade ? 0 : hop),
           z,
           size,
           yaw,
           0.19,
-          sign * (hop * 1.7 - 0.08 * clash),
+          sign * (fallen ? 3.5 * flight : hop * 1.7 - 0.08 * clash),
           frame,
           shade,
         )
       }
     }
   }
-  if (b.dice)
+  if (b.dice && settle < 1)
     b.dice.forEach((value, i) => {
       const spin = (1 - unit(t / 0.98)) ** 2
       const sign = i ? 1 : -1
@@ -190,7 +257,7 @@ function animate(stage, models, b, t) {
         sign * (0.32 + spin * 0.65),
         0.52 + spin * 0.45 + bounce * 0.36,
         1.45,
-        0.47,
+        0.47 * (1 - settle),
         sign * spin * 13,
         0.03 + spin * 16,
         sign * (0.08 + spin * 9),
@@ -203,9 +270,10 @@ export function battlePanel(b, map, img, lossSummary) {
   const sides = [b.f, b.d]
   return `<div class="arena">
     ${img('arena-' + map, 'ground')}
-    <div class="actors">${sides.map((f, i) => (b.units[i] ? img('mini-' + f) : '<span></span>')).join('')}</div>
+    <div class="actors">${sides.map((f, i) => (b.units[i] ? img('mini-' + f, remaining(b, i) ? '' : 'destroyed') : '<span></span>')).join('')}</div>
     <div hidden>${sides.map((f) => img('fighter' + f, 'skin')).join('')}${img('battle-die', 'skin')}</div>
-    ${!b.units[1] && b.target ? img(b.target, 'defenseless', 'Defenseless target') : ''}
+    ${!b.units[1] && b.target ? img(b.target, 'defenseless' + (Object.keys(b.sides?.[1].lost || {}).length ? ' destroyed' : ''), 'Defenseless target') : ''}
+    ${resultPanel(b, img, lossSummary)}
     <div class="dust">${Array.from({ length: 14 }, (_, i) => `<i style="--angle:${i * 137}deg;--size:${60 + (i % 4) * 15}%"></i>`).join('')}</div>
   </div>
   <div class="tally">${sides
@@ -218,6 +286,7 @@ export function battlePanel(b, map, img, lossSummary) {
 }
 export function runBattle(panel, b, sound, done) {
   const arena = panel.querySelector('.arena')
+  const outcome = b.sides && battleOutcome(b.sides)
   let frame,
     timer,
     ended = false,
@@ -228,8 +297,9 @@ export function runBattle(panel, b, sound, done) {
     ended = true
     cancelAnimationFrame(frame)
     arena.classList.remove('playing')
+    arena.classList.add('resolved')
     clearTimeout(timer)
-    if (done) timer = setTimeout(done, 1200)
+    if (done) timer = setTimeout(done, 2600)
   }
   async function start() {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -254,7 +324,7 @@ export function runBattle(panel, b, sound, done) {
     function tick(now) {
       if (ended || !arena.isConnected) return
       const t = Math.max(0, now - begin) / 1000
-      animate(stage, models, b, t)
+      animate(stage, models, b, outcome, t)
       if (t > 1.33 && !impact) {
         impact = sound('ui-battle-ballofviolence') || true
         arena.classList.add('playing')

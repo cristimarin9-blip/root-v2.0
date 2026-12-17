@@ -764,7 +764,7 @@ function rules() {
  <p>Use Map &amp; extras in the lineup to choose a map, additional landmarks, three hirelings, a card deck and a Vagabond character. In Solo Play, open Challenges for preset games. Tap a warrior or score to inspect its faction board. Select an action to target a clearing instead. Hold a card to enlarge it on a touchscreen, or hover with a mouse. Choose an action and its target, then pick the card to use. Tap a card in your hand to inspect it. Tap the item spaces for crafting options. Tap the Burrow to check warriors and tunnels. Pinch or scroll to zoom, drag to pan and tap the percentage to fit the map. Switch between 3D miniatures and 2D tokens in Settings. Tap the map name during play to read active rules, see quest cards and check remaining control turns.</p>
  <h3>Move &amp; battle</h3>
  <p>Move any number of your warriors along one path. You must rule either end. Count warriors and buildings to decide who rules. The Eyrie win ties. A garden gives the Cult rule. Corvids and the warlord move freely. The Vagabond moves freely and never rules.</p>
- <p>Roll two dice from 0 to 3. The attacker takes the higher roll unless the Alliance defends. Each side deals up to its warrior count in hits. Remove warriors first. A defenseless target takes an extra hit. Ambushes and battle effects trigger automatically.</p>
+ <p>Roll two dice from 0 to 3. The attacker takes the higher roll unless the Alliance defends. Each side deals up to its warrior count in hits. Remove warriors first. A defenseless target takes an extra hit. Ambushes and battle effects trigger automatically. The battle display awards victory to the side with fewer losses. Each removed piece or newly damaged item counts once. Returned warriors cancel their loss. Equal losses mean a draw. These labels have no effect on points or control of clearings.</p>
  <h3>Cards &amp; crafting</h3>
  <p>Bird cards are wild. Craft during Daylight with workshops, roosts, sympathy, hammers, trade posts, Outcast gardens, markets, citadels, plots, strongholds or waystations in the indicated suits. Every faction earns the VP printed on crafted items. A crafting piece can be used once per turn. End your turn to draw. Excess cards above five are discarded automatically.</p>
  ${tips
@@ -1031,7 +1031,7 @@ function battleArt(piece) {
     ? 'mini-' + piece
     : piece + 'Token'
 }
-function lossSummary({ f, hire, lost, damaged, returned }) {
+function lossSummary({ f, hire, lost, damaged, returned }, onField = false) {
   const name = hire ? label(hire) : short[f]
   const pieces = Object.entries(lost)
     .map(([piece, count]) => {
@@ -1044,9 +1044,12 @@ function lossSummary({ f, hire, lost, damaged, returned }) {
           ? piece + 'Token'
           : battleArt(piece)
       const pieceName = warrior ? name + ' warrior' : title(piece)
+      if (onField)
+        return `<span>${img(art, '', pieceName)}<b>−${count}</b></span>`
       return `<span class="lossPiece" title="${pieceName}">${img(art, '', pieceName)} ×${count}</span>`
     })
     .join('')
+  if (onField) return pieces
   const losses =
     damaged != null
       ? `${damaged} item${damaged === 1 ? '' : 's'} damaged`

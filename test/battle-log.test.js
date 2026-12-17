@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { start, fight, actions, play } from '../public/game.js'
 import { playHire } from '../public/hirelings.js'
+import { battleOutcome, battlePanel } from '../public/combat.js'
 
 function arena(attacker = 0, defender = 1) {
   const g = start({ seats: [attacker, defender], seed: 23, leader: 0 })
@@ -137,4 +138,56 @@ test('an ambush without dice reports only the pieces that were actually lost', (
     { f: 1, lost: {} },
   ])
   assert.deepEqual(g.battle.sides, g.log[0].battle.sides)
+})
+
+test('battle results report victory and defeat by actual losses without changing the game', () => {
+  const g = arena()
+  g.board[1].p = ['roost', 'roost']
+  fight(g, 1, 1)
+  const saved = JSON.stringify(g)
+  assert.deepEqual(battleOutcome(g.battle.sides), ['Victory', 'Defeat'])
+  const html = battlePanel(g.battle, g.map, (id) => id)
+  assert.match(html, /Cats<strong>Victory/)
+  assert.match(html, /Eyrie<strong>Defeat/)
+  assert.match(html, /Lost Warrior\s×1 · Roost\s×2/)
+  assert.equal(JSON.stringify(g), saved)
+})
+
+test('a defender can win without a roll and equal casualties draw even on unequal rolls', () => {
+  const g = arena()
+  g.board[1].w[0] = 1
+  g.players[1].hand = ['bird-ambush']
+  fight(g, 1, 1)
+  assert.equal(g.battle.dice, null)
+  assert.deepEqual(battleOutcome(g.battle.sides), ['Defeat', 'Victory'])
+  assert.match(
+    battlePanel(g.battle, g.map, (id) => id),
+    /No losses/,
+  )
+  const tie = arena()
+  fight(tie, 1, 1)
+  assert.deepEqual(tie.battle.dice, [3, 1])
+  assert.deepEqual(battleOutcome(tie.battle.sides), ['Draw', 'Draw'])
+})
+
+test('returned warriors offset losses and only newly damaged items count', () => {
+  const g = arena(1, 0)
+  g.board[1].w[0] = 2
+  g.players[0].hand = ['bird-sappers']
+  fight(g, 1, 0)
+  assert.deepEqual(battleOutcome(g.battle.sides), ['Defeat', 'Victory'])
+  assert.match(
+    battlePanel(g.battle, g.map, (id) => id),
+    /2 returned/,
+  )
+  const v = arena(0, 3)
+  v.damaged = v.players[3].items.length - 1
+  fight(v, 1, 3)
+  assert.deepEqual(battleOutcome(v.battle.sides), ['Victory', 'Defeat'])
+  assert.match(
+    battlePanel(v.battle, v.map, (id) => id),
+    /1 item damaged/,
+  )
+  fight(v, 1, 3)
+  assert.deepEqual(battleOutcome(v.battle.sides), ['Draw', 'Draw'])
 })
