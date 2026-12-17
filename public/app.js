@@ -1,3 +1,6 @@
+import { layout, place, mountain, animatePieces } from './tabletop.js'
+import { factionBoard } from './faction-board.js'
+import { installZoom, clearZoom } from './zoom.js'
 import { bots } from './clockwork.js'
 import {
   draftPool,
@@ -20,7 +23,7 @@ import {
   leaders,
   commitments,
 } from './game.js'
-import { vagabond, traveler } from './woodland.js'
+import { vagabond, traveler, isBuilding, free, owner } from './woodland.js'
 import { maps, landmarks, label, restoreMap } from './maps.js'
 import { pairs, hireText, eligiblePairs } from './hirelings.js'
 import {
@@ -113,6 +116,7 @@ function track() {
   if (!prefs.music) music.pause()
 }
 function modal(name, content, cls = '') {
+  clearZoom()
   clearTimeout(timer)
   popup.className = cls
   popup.innerHTML = `<div class="modal-head"><h2>${name}</h2>${icon('close', 'close', 'Close')}</div>${content}`
@@ -582,7 +586,9 @@ function overlays() {
   const pin = ([i, j], art, name) =>
     `<i class="pathpin" style="left:${(coords[i][0] + coords[j][0]) / 2}%;top:${(coords[i][1] + coords[j][1]) / 2}%">${img(art, '', name)}</i>`
   return (
-    g.closed.map((p) => pin(p, 'trail', 'Closed pass')).join('') +
+    (g.map === 'mountain'
+      ? img('mountain', 'terrainSource') + '<canvas class="terrain"></canvas>'
+      : '') +
     g.hirelings
       .flatMap((h) =>
         h.paths.map((path) => pin(path.split('-'), hireArt(h.id), 'Bandits')),
@@ -590,8 +596,20 @@ function overlays() {
       .join('') +
     btn(
       'guide',
-      mapTitle(g.map) + ' · ' + (challenges[g.scenario]?.[0] || 'Field guide'),
+      mapTitle(g.map) + ' · ?',
       'fieldbutton',
+      'aria-label="Field guide"',
+    ) +
+    btn(
+      'stock',
+      Object.entries(g.stock)
+        .map(
+          ([k, n]) =>
+            `<span class="${n ? '' : 'empty'} ${g.forge?.includes(k) ? 'forged' : ''} ${options.some((a) => a.kind === 'Craft' && a.item === k) ? 'readyItem' : ''}">${item(k)}<b>${n}</b></span>`,
+        )
+        .join(''),
+      'supply',
+      'aria-label="Craftable items"',
     )
   )
 }
@@ -673,7 +691,7 @@ function rules() {
  <p>Reach ${screen === 'board' ? g.goal : 30} victory points first. Each faction scores differently. Removing rival buildings or tokens earns one point each. You can also craft items to score.</p>
  <p>Select a clearing to see its pieces and actions, or choose an action to highlight your options. Tap a card to see how to use it. The scroll shows recent turns.</p>
  <h3>Maps, hirelings and challenges</h3>
- <p>Use Map &amp; extras in the lineup to choose a map, additional landmarks, three hirelings, a card deck and a Vagabond character. In Solo Play, open Challenges for preset games. Tap the map name during play to read active rules, see quest cards and check remaining control turns.</p>
+ <p>Use Map &amp; extras in the lineup to choose a map, additional landmarks, three hirelings, a card deck and a Vagabond character. In Solo Play, open Challenges for preset games. Tap a warrior or score to inspect its faction board. Select an action to target a clearing instead. Hold a card to enlarge it on a touchscreen, or hover with a mouse. Tap the item supply for crafting options. Tap the map name during play to read active rules, see quest cards and check remaining control turns.</p>
  <h3>Move &amp; battle</h3>
  <p>Move any number of your warriors along one path. You must rule either end. Count warriors and buildings to decide who rules. The Eyrie win ties. A garden gives the Cult rule. Corvids and the warlord move freely. The Vagabond moves freely and never rules.</p>
  <p>Roll two dice from 0 to 3. The attacker takes the higher roll unless the Alliance defends. Each side deals up to its warrior count in hits. Remove warriors first. A defenseless target takes an extra hit. Ambushes and battle effects trigger automatically.</p>
@@ -704,7 +722,7 @@ const factionRules = [
   'Mobs raze rival tokens and buildings at dawn and collect items under ruins. Pick a different mood each turn. Command your army or advance with the warlord. Crafting adds to the hoard instead of scoring. Boots, bags and coins increase command, other items increase prowess. Oppress one, three, four or six uncontested clearings for one to four points.',
   'Replace a warrior with a waystation or decamp to retrieve it. Discard matching cards to recruit in pairs. Each retinue card permits one matching action. Delve from a ruled clearing for a nearby relic. Move it with warriors to a matching station and recover it for points. Completing a set adds two. High-value relics can cost a retinue card. Add new cards each evening. Groups of four or more lose one warrior at dusk.',
 ]
-function extensionInfo(f, full = false) {
+function extensionInfo(f) {
   switch (f) {
     case 10:
       return (
@@ -716,49 +734,17 @@ function extensionInfo(f, full = false) {
         ' quests'
       )
     case 4:
-      return (
-        g.funds +
-        ' funds · ' +
-        count(g, 'post') +
-        ' posts' +
-        (full
-          ? '<br>' +
-            Object.entries(g.prices)
-              .map(([k, v]) => k + ' ' + v)
-              .join(' · ') +
-            '<br>' +
-            g.players[4].hand
-              .map((k) => suitImg(suit(k)) + cardName(k))
-              .join(', ') +
-            '<br>Payments due · ' +
-            g.payments.reduce((n, v) => n + v, 0)
-          : '')
-      )
+      return g.funds + ' funds · ' + count(g, 'post') + ' posts'
     case 5:
       return (
-        (full ? img('outcastToken', 'suit') : '') +
         suitImg(g.outcast) +
         (g.hated ? 'Hated' : 'Outcast') +
         ' · ' +
         g.acolytes +
-        ' acolytes' +
-        (full
-          ? '<br>' +
-            count(g, 'garden') +
-            ' gardens<br>Lost souls · ' +
-            Object.entries(g.lostSouls)
-              .map(([s, n]) => suitImg(s) + n)
-              .join(' ')
-          : '')
+        ' acolytes'
       )
     case 6:
-      return (
-        g.burrow +
-        ' in Burrow · ' +
-        g.ministers.length +
-        ' ministers' +
-        (full ? '<br>' + g.ministers.map((m) => m.name).join(', ') : '')
-      )
+      return g.burrow + ' in Burrow · ' + g.ministers.length + ' ministers'
     case 7:
       return (
         count(g, 'plot') +
@@ -773,28 +759,14 @@ function extensionInfo(f, full = false) {
         g.hoard.length +
         ' items · ' +
         oppressed(g) +
-        ' oppressed' +
-        (full
-          ? '<br>Warlord · ' +
-            (sites[g.lord] || 'Defeated') +
-            '<br>' +
-            g.hoard.map(title).join(', ')
-          : '')
+        ' oppressed'
       )
     case 9:
       return (
         g.recovered.reduce((x, y) => x + y, 0) +
         ' relics · ' +
         count(g, 'station') +
-        ' stations' +
-        (full
-          ? '<br>' +
-            g.retinue.map((r) => suitImg(suit(r.card)) + r.order).join(' ') +
-            '<br>' +
-            g.recovered
-              .map((n, i) => ['Tablets', 'Figures', 'Jewelry'][i] + ' ' + n)
-              .join(' · ')
-          : '')
+        ' stations'
       )
   }
 }
@@ -938,41 +910,25 @@ const icons = {
   Repair: 'build',
 }
 const showName = (k) => (k === 'Move' && !g.f ? 'March' : k)
+const item = (k) => img('item-' + k, 'item', title(k))
+function supply() {
+  const crafts = options.filter((a) => a.kind === 'Craft' && a.item)
+  const inventory = Object.entries(g.stock)
+    .map(
+      ([k, n]) =>
+        `<div class="inventoryItem ${n ? '' : 'empty'}">${item(k)}<b>${title(k)} × ${n}</b>${g.forge?.includes(k) ? '<small>1 at the Forge</small>' : ''}</div>`,
+    )
+    .join('')
+  modal(
+    'Craftable items',
+    `<div class="inventory">${inventory}</div><h3>Craft now</h3>${crafts.length ? '<div class="offers">' + crafts.map((a) => btn('craftnow-' + options.indexOf(a), card(a.card) + '<span>' + item(a.item) + ' +' + a.vp + ' VP</span>', 'offer')).join('') + '</div>' : '<p>No item cards can be crafted this phase.</p>'}`,
+  )
+}
 function details(f) {
-  const p = g.players[f]
   modal(
     factions[f],
-    `<div class="detail">${img(art[f])}<p>${tips[f]}</p><h3>${p.vp} / ${g.goal} VP</h3></div>
- <p>${
-   [
-     ['sawmill', 'workshop', 'recruiter']
-       .map((t) => title(t) + 's ' + count(g, t))
-       .join(' · ') +
-       ' · Wood ' +
-       wood(g),
-     leaders[g.leader] +
-       ' · ' +
-       count(g, 'roost') +
-       ' roosts<br>' +
-       commitments(g)
-         .map((c) => suitImg(suit(c.card)) + c.kind)
-         .join(' '),
-     count(g, 'sympathy') +
-       ' sympathy · ' +
-       count(g, 'base') +
-       ' bases · ' +
-       g.officers +
-       ' officers · ' +
-       g.support.length +
-       ' supporters',
-     g.damaged +
-       ' damaged · ' +
-       g.quests.join(' / ') +
-       ' quests (fox, rabbit, mouse)',
-   ][f] ?? extensionInfo(f, true)
- }</p><p>Cards in hand · ${p.hand.length}</p>
- <p>Crafted powers · ${p.effects.map(cardName).join(', ') || 'None'}</p>
- <p>Items · ${p.items.map(title).join(', ') || 'None'}</p>`,
+    factionBoard(g, f, { img, card, item, head, suitImg, tips }),
+    'factionBoard f' + f,
   )
 }
 function status() {
@@ -1086,15 +1042,49 @@ const active = () =>
   )
 function marker(b, i) {
   const s = g.suits[i],
+    [x, y] = maps[g.map].coords[i],
     selected = filter.i === i
+  const targeted = filter.kind || filter.card || filter.i != null
   const highlight =
-    (filter.kind || filter.card || filter.i != null) &&
-    active().some((a) => (filter.i != null ? a.j : a.i) === i)
-  const pieces =
+    targeted && active().some((a) => (filter.i != null ? a.j : a.i) === i)
+  const buildings = b.p.filter(isBuilding)
+  const total = free(b, i) + buildings.length + Number(!!b.ruin)
+  const { slots, camp } = layout(
+    g.map,
+    [x, y],
+    i,
+    total - Number(!!b.tree),
+    b.tree,
+  )
+  const ground = slots
+    .map((xy, n) => {
+      const blocked = b.ruin ? total - 1 - Number(!!b.tree) : -1
+      const ruin = n === blocked
+      const index = blocked >= 0 && n > blocked ? n - 1 : n
+      const t = ruin ? null : buildings[index]
+      const art = t === 'base' ? 'base_' + s : t
+      const tile = ruin
+        ? img('ruinToken', 'ruins', 'Ruin')
+        : t
+          ? img('mini-' + t, 'model', title(t)) +
+            img(art + 'Token', 'seal', title(t))
+          : ''
+      const ordinal = buildings
+        .slice(0, index + 1)
+        .filter((v) => v === t).length
+      return `<span class="footprint ${t ? 'occupied f' + owner[t] : ruin ? 'occupied' : 'vacant'}" data-at="${i}" ${t ? 'data-piece="' + t + '" data-slot="' + ordinal + '"' : ''} style="${place(xy)}">${tile}</span>`
+    })
+    .join('')
+  const tokens =
     extraTokens(b, i) +
     b.p
+      .filter((t) => !isBuilding(t))
       .map((t) =>
-        img((t === 'base' ? 'base_' + s : token(b, t)) + 'Token', 'token', t),
+        img(
+          t === 'keep' ? 'mini-keep' : token(b, t) + 'Token',
+          'token ' + t,
+          t,
+        ),
       )
       .join('') +
     (g.lord === i ? img('warlordToken', 'token', 'Warlord') : '') +
@@ -1104,14 +1094,54 @@ function marker(b, i) {
     (b.relics || [])
       .map((r) => img(r.kind + 'Token', 'token', r.kind) + r.value)
       .join('') +
-    (b.ruin ? img('ruinToken', 'token', 'ruin') : '') +
-    (b.wood ? img('woodToken', 'token', 'wood') + b.wood : '')
+    (b.wood ? img('woodToken', 'token', 'Wood') + b.wood : '')
+  const size = b.w.filter(Boolean).length
+  const crowded = size > 1
+  const center = crowded
+    ? [
+        x * 9,
+        Math.max(
+          75,
+          Math.min(...slots.map((pt) => pt[1])) - (size > 3 ? 65 : 42),
+        ),
+      ]
+    : camp
+  const badgePosition = [
+    Math.max(21, x * 9 - 65),
+    y * 6.5 + (crowded ? 20 : -15),
+  ]
+  if (g.map === 'autumn' && i === 4) badgePosition[1] = 84
+  if (g.map === 'winter' && i === 5 && crowded) center[0] = 807
+  if (crowded && i === 4 && g.map === 'autumn') center[1] = 90
+  if (crowded && i === 4 && g.map === 'winter') center[1] = 50
   const warriors = b.w
-    .map((n, f) =>
-      n ? `<b class="unit f${f}">${head(f)}${vagabond(f) ? '' : n}</b>` : '',
-    )
+    .map((n, f) => {
+      if (!n) return ''
+      const label = factions[f] + (vagabond(f) ? '' : ' × ' + n)
+      const content =
+        img('mini-' + f, 'figure', short[f]) +
+        (vagabond(f) ? '' : '<b>' + n + '</b>')
+      const attr = `data-at="${i}" data-piece="${f}" title="${label}" aria-label="${label}"`
+      return btn(
+        targeted ? 'site-' + i : 'faction-' + f,
+        content,
+        'unit f' + f,
+        attr,
+      )
+    })
     .join('')
-  return `<button data-id="site-${i}" aria-label="${sites[i]} · ${s}" title="${sites[i]}" style="left:${maps[g.map].coords[i][0]}%;top:${maps[g.map].coords[i][1]}%" class="site ${highlight ? 'highlight' : ''} ${selected ? 'selected' : ''}"><span>${b.city ? ['fox', 'mouse', 'rabbit'].map(suitImg).join('') : suitImg(s)}${warriors}</span>${pieces ? '<span>' + pieces + '</span>' : ''}</button>`
+  const badge = b.city
+    ? ['fox', 'mouse', 'rabbit'].map(suitImg).join('')
+    : suitImg(s)
+  const tag = (xy, cls, inner) =>
+    `<span style="${place(xy)}" class="${cls}">${inner}</span>`
+  return `<div class="clearing ${highlight ? 'highlight' : ''} ${selected ? 'selected' : ''}">
+ ${btn('site-' + i, '', 'site', `style="left:${x}%;top:${y}%" title="${sites[i]}" aria-label="${sites[i]} · ${s}"`)}
+ ${tag(badgePosition, 'suitmark', badge)}
+ ${ground}
+ ${tag([Math.min(826, Math.max(74, center[0])), center[1]], 'camp count' + size, warriors)}
+ ${tokens ? tag([x * 9, Math.min(y * 6.5 + 58, 603)], 'extras', tokens) : ''}
+ </div>`
 }
 function controls() {
   if (!human(g))
@@ -1132,9 +1162,37 @@ function controls() {
       info += '<p>' + hints[filter.kind] + '</p>'
     if (filter.card)
       info += `<button class="peek" data-id="inspect">${card(filter.card)}</button>`
-    if (filter.kind === 'Service')
-      info += '<p>Card purchases come from the Riverfolk hand.</p>'
-    const list = active()
+    let list = active()
+    if (filter.kind === 'Service') {
+      const offers = list.filter((a) => a.merch)
+      if (offers.length)
+        info +=
+          '<div class="offers shop">' +
+          offers
+            .map((a) =>
+              btn(
+                'do-' + options.indexOf(a),
+                card(a.merch) +
+                  '<span>' +
+                  head(g.f) +
+                  ' × ' +
+                  a.cost +
+                  '</span>',
+                'offer',
+                'aria-label="Buy ' + a.label + '"',
+              ),
+            )
+            .join('') +
+          '</div>'
+      list = list.filter((a) => !a.merch)
+      if (!list.length)
+        return (
+          '<div class="selecting">' +
+          btn('cancel', '‹ All actions', 'small') +
+          info +
+          '</div>'
+        )
+    }
     let content
     if (
       filter.i == null &&
@@ -1178,7 +1236,8 @@ function controls() {
 function save() {
   saved = write(key, g)
 }
-function board() {
+function board(before) {
+  clearZoom()
   screen = 'board'
   clearTimeout(timer)
   track()
@@ -1214,7 +1273,7 @@ function board() {
  ${seats.map((p) => btn('faction-' + p, head(p) + '<span>' + short[p] + '</span> ' + players[p].vp, 'score f' + p + (p === f ? ' current' : ''), 'aria-label="' + factions[p] + ' ' + players[p].vp + ' points"')).join('')}
  <div class="tools">${icon('log', 'log', 'Game log')}${icon('rules', 'book', 'How to play')}${icon('settings', 'gear', 'Settings')}</div></header>
  <div class="table"><div class="map ${g.map}">${overlays()}${g.board.map(marker).join('')}</div></div>
- <aside class="f${f}"><div class="turn">${img(stage === 'Birdsong' ? 'dawn' : stage === 'Evening' ? 'dusk' : 'day')}<div><h3>${factions[f]}</h3>${stage} · Round ${g.round}</div></div>
+ <aside class="f${f}"><button data-id="faction-${f}" class="turn">${head(f)}${img(stage === 'Birdsong' ? 'dawn' : stage === 'Evening' ? 'dusk' : 'day')}<div><h3>${factions[f]}</h3>${stage} · Round ${g.round}</div></button>
  <div class="status" aria-live="polite"><strong>${status()}</strong><div>${resources()}</div></div>
  <div class="choices">${controls()}</div>
  <div class="hand"><div>Hand · ${hand(g).length} ${history.length && human(g) ? btn('undo', '↶ Undo', 'undo') : ''}</div>
@@ -1227,16 +1286,24 @@ function board() {
  }</div>
  </aside>
  </section>`
+  const map = app.querySelector('.map')
+  mountain(
+    map.querySelector('.terrain'),
+    map.querySelector('.terrainSource'),
+    g.closed,
+  )
+  animatePieces(map, before, g.board)
   if (!human(g) && !popup.open)
-    timer = setTimeout(computer, prefs.fast ? 90 : 780)
+    timer = setTimeout(computer, prefs.fast ? 190 : 780)
 }
 function computer() {
   if (screen !== 'board' || human(g) || popup.open || g.winner !== null) return
+  const prior = prefs.fast ? null : structuredClone(g.board)
   play(g, ...choose(g))
   save()
   if (human(g)) sound('ui-turnbanner')
   else if (g.battle && !prefs.fast) sound('ui-battle-diceroll1')
-  board()
+  board(prior)
 }
 function perform(a, n) {
   const before = structuredClone(g)
@@ -1277,7 +1344,7 @@ function perform(a, n) {
   } else history = []
   filter = {}
   save()
-  board()
+  board(before.board)
   if (g.winner !== null) return
   if (g.battle) {
     const { f, d, dice, a, r, i } = g.battle
@@ -1297,6 +1364,7 @@ function perform(a, n) {
   }
 }
 function closeModal() {
+  clearZoom()
   popup.close()
   if (screen === 'setup') setup()
   if (screen === 'board') board()
@@ -1564,15 +1632,31 @@ function click(id) {
       g.pass = false
       board()
       break
+    case 'stock':
+      supply()
+      break
+    case 'craftnow':
+      popup.close()
+      click('do-' + v)
+      break
     case 'log':
       modal(
         'Game Log',
         g.log
-          .map(
-            (e) =>
-              `<p class="entry">${head(e.f)} <b>${e.turn}</b> · ${e.text}</p>`,
-          )
-          .join(''),
+          .map((e) => {
+            const kind = e.text.split(' · ')[0]
+            const symbol = /begin their turn/.test(e.text)
+              ? 'dawn'
+              : / VP$/.test(e.text)
+                ? 'vp'
+                : newIcons[kind] ||
+                  icons[kind] ||
+                  { End: 'dusk', Next: 'day' }[kind] ||
+                  'log'
+            return `<div class="entry f${e.f}">${head(e.f)}<div><b>${short[e.f]} · Round ${e.turn}</b><div>${e.text}</div></div>${img(symbol, 'eventIcon', '')}</div>`
+          })
+          .join('') || '<p>The first turn has just begun.</p>',
+        'journal',
       )
       break
     case 'faction':
@@ -1661,7 +1745,9 @@ function click(id) {
       break
   }
 }
+installZoom(popup)
 document.addEventListener('click', (e) => {
+  clearZoom()
   const button = e.target.closest('button[data-id]')
   if (button) click(button.dataset.id)
   else if (e.target === popup) {

@@ -70,9 +70,9 @@ import {
 } from './expansions.js'
 
 export * from './woodland.js'
-const tracks = ['sawmill', 'workshop', 'recruiter']
-const prices = [0, 1, 2, 3, 3, 4]
-const rewards = [
+export const tracks = ['sawmill', 'workshop', 'recruiter']
+export const prices = [0, 1, 2, 3, 3, 4]
+export const rewards = [
   [0, 1, 2, 3, 4, 5],
   [0, 2, 2, 3, 4, 5],
   [0, 1, 2, 3, 3, 4],

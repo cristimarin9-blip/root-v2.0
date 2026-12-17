@@ -235,8 +235,8 @@ export function discard(g, k) {
   g.discard.push(k)
   if (g.lostSouls && suit(k) !== 'bird') g.lostSouls[suit(k)]++
 }
-export function log(g, msg) {
-  g.log.unshift({ turn: g.round, f: g.f, text: msg })
+export function log(g, msg, f = g.f) {
+  g.log.unshift({ turn: g.round, f, text: msg })
   g.log.length = Math.min(100, g.log.length)
 }
 export function score(g, f, v) {
@@ -252,7 +252,7 @@ export function score(g, f, v) {
   )
     return
   player.vp = Math.max(0, player.vp + v)
-  log(g, short[f] + ' ' + (v > 0 ? '+' : '') + v + ' VP')
+  log(g, short[f] + ' ' + (v > 0 ? '+' : '') + v + ' VP', f)
   checkWin(g, f)
 }
 export function checkWin(g, f) {

@@ -2,6 +2,14 @@
 
 Play an unofficial browser adaptation of Root on four woodland maps. Start Solo Play against computer opponents or Pass & Play on one device. Choose two to six distinct factions in any order, an Eyrie leader when applicable, and a 15 or 30 point target. Games save automatically to the current browser and origin.
 
+## Playing on the map
+
+- Tap a warrior, score or active character portrait to see the faction’s tracks, items and powers. When choosing an action, tap the clearing to set its origin or destination.
+- Tap the item supply at the top of the map for stock and current crafting options. Green highlights show what you can craft. A gold star indicates that the Legendary Forge reserves one copy.
+- Hover over a card to enlarge it. On a touchscreen, press and hold to preview, then release. Tap a Riverfolk offer to buy it for the displayed number of warriors.
+- Use Clear on Mountain to open a hidden pass. The route appears when the card is spent.
+- The scroll button opens the colour-coded game log. Movement and building animations respect reduced motion settings.
+
 ## Choosing factions
 
 Set the number of seats, select a seat at the top, then choose its faction from the gallery. Selecting a faction already in play swaps the two seats. In Solo Play you control the first seat. In Pass & Play you can switch seats to computer control as long as two people remain. Open How to Play for faction rules and tap a score to inspect a faction during a match.
@@ -52,7 +60,7 @@ Run `npm start` with Python 3 installed, then visit [the game](http://localhost:
 
 The uploaded Unity Android build contained native libraries and assets. This project runs a separate JavaScript rules engine.
 
-The browser game uses a 2D board with fixed starting clearings, including after a draft. It adapts the app’s playmat art, routes and rules for browser play. It simplifies card lists and costs, quest item requirements, crafting and battle timing, service payments, minister abilities, warlord advances and retinue timing. Relic caches sit at clearing edges. The game resolves some card choices, casualties, hireling movement and attacks automatically. Landmark locations are assigned during setup. The Ferry uses a separate once-per-turn action.
+The browser game uses a 2D board with animated pieces rendered from the supplied 3D models. Starting clearings are fixed, including after a draft. Faction boards show the state tracked by the browser rules. Vagabond damage is tracked as a total, so individual items are not marked damaged. It adapts the app’s playmat art, routes and rules for browser play. It simplifies card lists and costs, quest item requirements, crafting and battle timing, service payments, minister abilities, warlord advances and retinue timing. Relic caches sit at clearing edges. The game resolves some card choices, casualties, hireling movement and attacks automatically. Landmark locations are assigned during setup. The Ferry uses a separate once-per-turn action.
 
 The Clockwork opponents use order cards to prioritize legal actions in this engine. Challenges adapt the supplied objectives, with simplified setups, opponent behavior and difficulty modifiers. Simulations check game completion and state integrity. They do not establish balance or verify every human victory path.
 
@@ -60,4 +68,4 @@ Games, challenge progress and preferences stay in the current browser. Online ac
 
 ## Credits
 
-Original game by Cole Wehrle, illustrated by Kyle Ferrin, published by Leder Games. The digital adaptation is by Dire Wolf. The title, menu, Lake and Mountain playmats, portraits, expansion icons, challenge art, interface sprites, audio and body typeface are adapted from the supplied Root v2.1.5 APK. The Autumn and Winter boards, standard card and quest faces, tabletop tokens, title typeface and data references come from the [earlier Root project](https://github.com/cristimarin9-blip/root/tree/0888016afb3e576f4adeca9d52206266007f20dc) by Cameron Eldridge. Original materials belong to their respective owners. No Android binaries are distributed with the browser build.
+Original game by Cole Wehrle, illustrated by Kyle Ferrin, published by Leder Games. The digital adaptation is by Dire Wolf. The title, menu, Lake and Mountain playmats, warrior and building models, portraits, expansion icons, challenge art, interface sprites, audio and body typeface are adapted from the supplied Root v2.1.5 APK. The Autumn and Winter boards, standard card and quest faces, tabletop tokens, title typeface and data references come from the [earlier Root project](https://github.com/cristimarin9-blip/root/tree/0888016afb3e576f4adeca9d52206266007f20dc) by Cameron Eldridge. Original materials belong to their respective owners. No Android binaries are distributed with the browser build.

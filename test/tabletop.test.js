@@ -1,0 +1,80 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { free, isBuilding, owner, score, start } from '../public/game.js'
+import { maps } from '../public/maps.js'
+import { layout } from '../public/tabletop.js'
+import { factionBoard } from '../public/faction-board.js'
+
+function asset(name) {
+  assert.ok(
+    existsSync(new URL('../public/art/' + name + '.webp', import.meta.url)),
+    name,
+  )
+  return '[' + name + ']'
+}
+
+function panel(g, f) {
+  return factionBoard(g, f, {
+    img: asset,
+    card: (k) => 'card(' + k + ')',
+    head: (i) => asset('head' + i),
+    suitImg: (s) => asset('suit-' + s),
+    item: (k) => asset('item-' + k),
+    tips: [],
+  })
+}
+
+test('the printed slots match capacity on every map, including ruins and the Elder Treetop', () => {
+  for (const map of Object.keys(maps)) {
+    const g = start({ map })
+    g.board.forEach((b, i) => {
+      const args = [
+        map,
+        maps[map].coords[i],
+        i,
+        free(b, i) + b.p.filter(isBuilding).length + Number(!!b.ruin),
+      ]
+      const { slots } = layout(...args, false)
+      assert.equal(slots.length, args[3])
+      const extended = layout(...args, true).slots
+      assert.equal(new Set(extended.map(String)).size, slots.length + 1)
+      assert.deepEqual(extended.slice(0, -1), slots)
+      for (const [x, y] of extended)
+        assert.ok(x > 0 && x < 900 && y > 0 && y < 650)
+    })
+  }
+})
+test('all player boards, miniatures and items have corresponding assets', () => {
+  for (const seats of [
+    [0, 1, 2, 3, 4, 10],
+    [0, 5, 6, 7, 8, 9],
+  ]) {
+    const g = start({ seats })
+    for (const f of seats) {
+      asset('mini-' + f)
+      assert.match(panel(g, f), /matGrid/)
+    }
+    for (const k of Object.keys(g.stock)) asset('item-' + k)
+  }
+  for (const t of Object.keys(owner).filter(isBuilding)) asset('mini-' + t)
+})
+test('opponent hands, supporter cards and hidden plots stay private while Riverfolk offers are public', () => {
+  const g = start({ seats: [0, 1, 2, 4, 7] })
+  g.board[1].plot = { kind: 'snare', face: null }
+  g.board[1].p.push('plot')
+  assert.doesNotMatch(panel(g, 1), /card\(/)
+  assert.doesNotMatch(panel(g, 2), /card\(/)
+  assert.doesNotMatch(panel(g, 7), /snare/i)
+  for (const k of g.players[4].hand)
+    assert.ok(panel(g, 4).includes('card(' + k + ')'))
+  g.f = 7
+  g.players[7].human = true
+  assert.match(panel(g, 7), /snareToken/)
+})
+test('scoring outside a turn uses the scoring faction in the log', () => {
+  const g = start()
+  score(g, 2, 1)
+  assert.equal(g.log[0].f, 2)
+  assert.equal(g.f, 0)
+})

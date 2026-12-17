@@ -155,7 +155,7 @@ function raze(g, i) {
   }
 }
 const stat = (n) => (n >= 6 ? 4 : n >= 3 ? 3 : n >= 1 ? 2 : 1)
-function ratStats(g) {
+export function ratStats(g) {
   const command = g.hoard.filter((t) =>
     ['boot', 'bag', 'coin'].includes(t),
   ).length
@@ -311,7 +311,10 @@ export function services(g, add) {
       if (available(g, f) >= cost)
         add(
           'Service',
-          (merch ? cardName(merch) : service) + ' · ' + cost + ' warriors',
+          (merch ? cardName(merch) : service) +
+            ' · ' +
+            cost +
+            (cost === 1 ? ' warrior' : ' warriors'),
           { service, cost, merch },
           weight,
         )
@@ -636,7 +639,10 @@ function corvids(g, add, end) {
             plot === 'bomb' ? (enemyAt(g, i, 7).length >= 2 ? 11 : 5) : 9
           add(
             'Plot',
-            title(plot) + ' · ' + cost + ' warriors',
+            title(plot) +
+              ' · ' +
+              cost +
+              (cost === 1 ? ' warrior' : ' warriors'),
             { i, plot, cost },
             weight + (b.w[7] > cost ? 2 : 0),
           )
